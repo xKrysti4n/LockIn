@@ -33,13 +33,20 @@ $ErrorActionPreference = 'Stop'
         )
         $curl = Get-Command 'curl.exe' -ErrorAction SilentlyContinue
         if ($curl) {
-            & $curl.Source -fSL --retry 2 --connect-timeout 15 -o $OutFile $Uri 2>$null
-            if ($LASTEXITCODE -eq 0 -and (Test-Path $OutFile)) { return $true }
+            $prevEap = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            try {
+                & $curl.Source -fsSL --retry 2 --connect-timeout 15 -o $OutFile $Uri 2>$null
+                $code = $LASTEXITCODE
+            } finally {
+                $ErrorActionPreference = $prevEap
+            }
+            if ($code -eq 0 -and (Test-Path $OutFile)) { return $true }
             if ($Optional) {
                 Remove-Item $OutFile -Force -ErrorAction SilentlyContinue
                 return $false
             }
-            throw "Failed to download $Uri (curl exit $LASTEXITCODE)"
+            throw "Failed to download $Uri (curl exit $code)"
         }
         try {
             Invoke-WebRequest -Uri $Uri -OutFile $OutFile -UseBasicParsing
