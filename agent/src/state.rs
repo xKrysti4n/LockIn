@@ -94,9 +94,107 @@ pub struct LobbyState {
 pub struct FriendInfo {
     pub summoner_id: i64,
     pub puuid: String,
+    /// XMPP chat id (`pid`), used as the conversation id for direct messages.
+    pub chat_id: String,
     pub name: String,
     pub availability: String,
     pub status_text: String,
+}
+
+/// A lobby invitation received from a friend ("X invited you to Ranked Flex").
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReceivedInvite {
+    pub invitation_id: String,
+    pub from_summoner_id: i64,
+    pub from_name: String,
+    pub queue_id: i64,
+    pub queue_name: String,
+    pub can_accept: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatMessage {
+    pub id: String,
+    pub body: String,
+    pub from_me: bool,
+    pub timestamp_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatConversation {
+    /// Conversation id (equal to the friend's chat id / pid).
+    pub id: String,
+    pub name: String,
+    pub unread_count: u32,
+    /// Most recent messages (oldest first), capped to keep state broadcasts small.
+    pub messages: Vec<ChatMessage>,
+}
+
+pub const MAX_CHAT_MESSAGES: usize = 60;
+pub const MAX_CHAT_CONVERSATIONS: usize = 30;
+
+impl ChatConversation {
+    pub fn push_message(&mut self, msg: ChatMessage) -> bool {
+        if self.messages.iter().any(|m| m.id == msg.id) {
+            return false;
+        }
+        self.messages.push(msg);
+        self.messages.sort_by_key(|m| m.timestamp_ms);
+        if self.messages.len() > MAX_CHAT_MESSAGES {
+            let excess = self.messages.len() - MAX_CHAT_MESSAGES;
+            self.messages.drain(..excess);
+        }
+        true
+    }
+
+    pub fn last_activity_ms(&self) -> u64 {
+        self.messages.last().map(|m| m.timestamp_ms).unwrap_or(0)
+    }
+}
+
+/// Sort conversations by most recent activity and cap their count.
+pub fn sort_conversations(chats: &mut Vec<ChatConversation>) {
+    chats.sort_by(|a, b| b.last_activity_ms().cmp(&a.last_activity_ms()));
+    chats.truncate(MAX_CHAT_CONVERSATIONS);
+}
+
+/// Parse an ISO-8601 UTC timestamp like `2026-12-25T21:30:05.123Z` into epoch ms.
+pub fn parse_iso8601_ms(raw: &str) -> Option<u64> {
+    let b = raw.as_bytes();
+    if b.len() < 19 {
+        return None;
+    }
+    let num = |s: &str| s.parse::<i64>().ok();
+    let year = num(raw.get(0..4)?)?;
+    let month = num(raw.get(5..7)?)?;
+    let day = num(raw.get(8..10)?)?;
+    let hour = num(raw.get(11..13)?)?;
+    let min = num(raw.get(14..16)?)?;
+    let sec = num(raw.get(17..19)?)?;
+    let mut millis = 0i64;
+    if b.len() > 20 && b[19] == b'.' {
+        let frac: String = raw[20..].chars().take_while(|c| c.is_ascii_digit()).collect();
+        if !frac.is_empty() {
+            let padded = format!("{:0<3}", &frac[..frac.len().min(3)]);
+            millis = padded.parse().unwrap_or(0);
+        }
+    }
+    // Days from civil (Howard Hinnant's algorithm)
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = y - era * 400;
+    let mp = (month + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    let total = ((days * 24 + hour) * 60 + min) * 60 + sec;
+    if total < 0 {
+        return None;
+    }
+    Some(total as u64 * 1000 + millis as u64)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -207,6 +305,8 @@ pub struct AppState {
     pub lobby: Option<LobbyState>,
     pub available_queues: Vec<GameQueueInfo>,
     pub friends: Vec<FriendInfo>,
+    pub received_invites: Vec<ReceivedInvite>,
+    pub chats: Vec<ChatConversation>,
     pub queue: Option<QueueState>,
     pub ready_check: Option<ReadyCheckState>,
     pub champ_select: Option<ChampSelectState>,
@@ -225,6 +325,8 @@ impl AppState {
             lobby: None,
             available_queues: Vec::new(),
             friends: Vec::new(),
+            received_invites: Vec::new(),
+            chats: Vec::new(),
             queue: None,
             ready_check: None,
             champ_select: None,
@@ -429,6 +531,31 @@ pub enum ClientCommand {
         #[serde(rename = "requestId")]
         request_id: Option<String>,
     },
+    AcceptInvite {
+        #[serde(rename = "invitationId")]
+        invitation_id: String,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    DeclineInvite {
+        #[serde(rename = "invitationId")]
+        invitation_id: String,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    OpenChat {
+        #[serde(rename = "chatId")]
+        chat_id: String,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    SendChat {
+        #[serde(rename = "chatId")]
+        chat_id: String,
+        body: String,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
     AcceptReadyCheck {
         #[serde(rename = "requestId")]
         request_id: Option<String>,
@@ -492,6 +619,10 @@ impl ClientCommand {
             | Self::StartQueue { request_id }
             | Self::CancelQueue { request_id }
             | Self::RefreshFriends { request_id }
+            | Self::AcceptInvite { request_id, .. }
+            | Self::DeclineInvite { request_id, .. }
+            | Self::OpenChat { request_id, .. }
+            | Self::SendChat { request_id, .. }
             | Self::AcceptReadyCheck { request_id }
             | Self::DeclineReadyCheck { request_id }
             | Self::HoverChampion { request_id, .. }

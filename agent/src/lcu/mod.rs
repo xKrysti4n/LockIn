@@ -6,14 +6,15 @@ use crate::catalog::SkinCatalogCache;
 use crate::lcu::client::LcuRestClient;
 use crate::lcu::discovery::{discover_lcu, LcuCredentials};
 use crate::lcu::parser::{
-    parse_available_queues, parse_champ_select, parse_friends, parse_id_list, parse_lobby,
-    parse_mastery, parse_queue_state, parse_ready_check, parse_skin_carousel, parse_summoner_id,
-    parse_summoner_name,
+    conversation_display_name, parse_available_queues, parse_champ_select, parse_chat_message,
+    parse_chat_messages, parse_conversations, parse_friends, parse_id_list, parse_lobby,
+    parse_mastery, parse_queue_state, parse_ready_check, parse_received_invites,
+    parse_skin_carousel, parse_summoner_id, parse_summoner_name,
 };
 use crate::runes::RuneEngine;
 use crate::state::{
-    default_game_queues, now_epoch_ms, AgentMode, AppState, ClientCommand, CommandEnvelope,
-    GamePhase, SkinInfo,
+    default_game_queues, now_epoch_ms, sort_conversations, AgentMode, AppState, ChatConversation,
+    ClientCommand, CommandEnvelope, GamePhase, SkinInfo,
 };
 use futures_util::{SinkExt, StreamExt};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -90,6 +91,7 @@ fn build_lcu_tls_connector() -> Connector {
 
 struct SessionCache {
     local_summoner_id: i64,
+    local_chat_id: String,
     pickable_ids: Vec<i64>,
     bannable_ids: Vec<i64>,
     available_skins: Vec<SkinInfo>,
@@ -100,6 +102,7 @@ impl SessionCache {
     fn new() -> Self {
         Self {
             local_summoner_id: 0,
+            local_chat_id: String::new(),
             pickable_ids: Vec::new(),
             bannable_ids: Vec::new(),
             available_skins: Vec::new(),
@@ -201,6 +204,24 @@ async fn run_connected_session(
 
     if let Ok(friends_val) = rest.get_json("/lol-chat/v1/friends").await {
         state.friends = parse_friends(&friends_val);
+    }
+
+    if let Ok(me_val) = rest.get_json("/lol-chat/v1/me").await {
+        cache.local_chat_id = me_val
+            .get("id")
+            .or_else(|| me_val.get("pid"))
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_string();
+    }
+
+    if let Ok(inv_val) = rest.get_json("/lol-lobby/v2/received-invitations").await {
+        state.received_invites =
+            parse_received_invites(&inv_val, &state.friends, &state.available_queues);
+    }
+
+    if let Ok(conv_val) = rest.get_json("/lol-chat/v1/conversations").await {
+        state.chats = parse_conversations(&conv_val, &cache.local_chat_id, &state.friends);
     }
 
     if let Ok(lobby_val) = rest.get_json("/lol-lobby/v2/lobby").await {
@@ -437,6 +458,17 @@ async fn handle_wamp_message(
                 return true;
             }
         }
+        "/lol-lobby/v2/received-invitations" => {
+            state.received_invites = if event_type == "Delete" {
+                Vec::new()
+            } else {
+                parse_received_invites(data, &state.friends, &state.available_queues)
+            };
+            return true;
+        }
+        u if u.starts_with("/lol-chat/v1/conversations/") => {
+            return handle_chat_event(u, event_type, data, state, cache);
+        }
         "/lol-matchmaking/v1/search" => {
             if event_type == "Delete" {
                 state.queue = None;
@@ -561,6 +593,63 @@ async fn handle_live_command(
             }
             Ok(())
         }
+        ClientCommand::AcceptInvite { invitation_id, .. } => {
+            rest.accept_received_invite(&invitation_id).await?;
+            state
+                .received_invites
+                .retain(|i| i.invitation_id != invitation_id);
+            Ok(())
+        }
+        ClientCommand::DeclineInvite { invitation_id, .. } => {
+            rest.decline_received_invite(&invitation_id).await?;
+            state
+                .received_invites
+                .retain(|i| i.invitation_id != invitation_id);
+            Ok(())
+        }
+        ClientCommand::OpenChat { chat_id, .. } => {
+            if chat_id.is_empty() {
+                return Err("This friend cannot receive messages".into());
+            }
+            if !state.chats.iter().any(|c| c.id == chat_id) {
+                // Creating an already-existing conversation is harmless; ignore errors.
+                let _ = rest.open_conversation(&chat_id).await;
+            }
+            let messages = match rest.get_conversation_messages(&chat_id).await {
+                Ok(val) => parse_chat_messages(&val, &cache.local_chat_id),
+                Err(_) => Vec::new(),
+            };
+            let conv = ensure_conversation(state, &chat_id, &serde_json::Value::Null);
+            for m in messages {
+                conv.push_message(m);
+            }
+            conv.unread_count = 0;
+            sort_conversations(&mut state.chats);
+            rest.mark_conversation_read(&chat_id).await;
+            Ok(())
+        }
+        ClientCommand::SendChat { chat_id, body, .. } => {
+            let text = body.trim();
+            if text.is_empty() {
+                return Err("Message is empty".into());
+            }
+            if text.chars().count() > 500 {
+                return Err("Message is too long (max 500 characters)".into());
+            }
+            if !state.chats.iter().any(|c| c.id == chat_id) {
+                let _ = rest.open_conversation(&chat_id).await;
+            }
+            let resp = rest.send_chat_message(&chat_id, text).await?;
+            let parsed = parse_chat_message(&resp, &cache.local_chat_id);
+            let conv = ensure_conversation(state, &chat_id, &serde_json::Value::Null);
+            if let Some(mut msg) = parsed {
+                msg.from_me = true;
+                conv.push_message(msg);
+            }
+            conv.unread_count = 0;
+            sort_conversations(&mut state.chats);
+            Ok(())
+        }
         ClientCommand::AcceptReadyCheck { .. } => rest.accept_ready_check().await,
         ClientCommand::DeclineReadyCheck { .. } => rest.decline_ready_check().await,
         ClientCommand::HoverChampion { champion_id, .. } => {
@@ -613,5 +702,114 @@ async fn handle_live_command(
             Err("Mock controls are only available when running with --mock".into())
         }
         ClientCommand::Ping => Ok(()),
+    }
+}
+
+/// Percent-decode an LCU URI path segment (conversation ids arrive as `abc%40eu1.pvp.net`).
+fn percent_decode(raw: &str) -> String {
+    let bytes = raw.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let Ok(b) = u8::from_str_radix(&raw[i + 1..i + 3], 16) {
+                out.push(b);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Find (or create) a tracked conversation by chat id.
+fn ensure_conversation<'a>(
+    state: &'a mut AppState,
+    chat_id: &str,
+    conv_json: &Value,
+) -> &'a mut ChatConversation {
+    if let Some(idx) = state.chats.iter().position(|c| c.id == chat_id) {
+        return &mut state.chats[idx];
+    }
+    let name = conversation_display_name(conv_json, chat_id, &state.friends);
+    state.chats.push(ChatConversation {
+        id: chat_id.to_string(),
+        name,
+        unread_count: 0,
+        messages: Vec::new(),
+    });
+    let last = state.chats.len() - 1;
+    &mut state.chats[last]
+}
+
+/// Handle `/lol-chat/v1/conversations/{id}` and `/lol-chat/v1/conversations/{id}/messages/{msgId}`.
+fn handle_chat_event(
+    uri: &str,
+    event_type: &str,
+    data: &Value,
+    state: &mut AppState,
+    cache: &SessionCache,
+) -> bool {
+    let rest_path = &uri["/lol-chat/v1/conversations/".len()..];
+    let segments: Vec<&str> = rest_path.split('/').collect();
+    if segments.is_empty() || segments[0].is_empty() {
+        return false;
+    }
+    let chat_id = percent_decode(segments[0]);
+
+    match segments.as_slice() {
+        // New chat message
+        [_, "messages", _msg_id] if event_type == "Create" => {
+            let Some(msg) = parse_chat_message(data, &cache.local_chat_id) else {
+                return false;
+            };
+            // Only track 1:1 conversations (group/lobby chats use other id domains).
+            if !chat_id.contains("pvp.net") || chat_id.contains("@champ-select") || chat_id.contains("@sec.") {
+                return false;
+            }
+            let from_me = msg.from_me;
+            let conv = ensure_conversation(state, &chat_id, &Value::Null);
+            if conv.push_message(msg) && !from_me {
+                conv.unread_count = conv.unread_count.saturating_add(1);
+            }
+            sort_conversations(&mut state.chats);
+            true
+        }
+        // Conversation metadata update (unread counter etc.)
+        [_] => {
+            if data.get("type").and_then(Value::as_str) != Some("chat") {
+                return false;
+            }
+            if event_type == "Delete" {
+                let before = state.chats.len();
+                state.chats.retain(|c| c.id != chat_id);
+                return before != state.chats.len();
+            }
+            let unread = data
+                .get("unreadMessageCount")
+                .and_then(Value::as_u64)
+                .map(|u| u as u32);
+            let conv = ensure_conversation(state, &chat_id, data);
+            let mut changed = false;
+            if let Some(u) = unread {
+                if conv.unread_count != u {
+                    conv.unread_count = u;
+                    changed = true;
+                }
+            }
+            if let Some(m) = data
+                .get("lastMessage")
+                .and_then(|m| parse_chat_message(m, &cache.local_chat_id))
+            {
+                changed |= conv.push_message(m);
+            }
+            if changed {
+                sort_conversations(&mut state.chats);
+            }
+            changed
+        }
+        _ => false,
     }
 }

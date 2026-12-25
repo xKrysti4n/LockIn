@@ -80,6 +80,14 @@
           </button>
           <button
             type="button"
+            onclick={() => store.mockAction('receive_invite')}
+            class="t-radius-sm col-span-2 border px-2.5 py-2 active:scale-95"
+            style="border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);"
+          >
+            Simulate Invite
+          </button>
+          <button
+            type="button"
             onclick={() => store.mockAction('toggle_lcu')}
             class="t-surface-2 t-radius-sm px-2.5 py-2 active:scale-95"
             style="color: var(--fg-muted);"

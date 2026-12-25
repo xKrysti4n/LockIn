@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Clock, RefreshCw, Search, UserPlus, X } from 'lucide-svelte';
+  import { Check, Clock, MessageSquare, RefreshCw, Search, UserPlus, X } from 'lucide-svelte';
   import { store } from '../lib/store.svelte';
 
   interface Props {
@@ -160,6 +160,23 @@
                 </div>
               </div>
 
+              <div class="flex shrink-0 items-center gap-1.5">
+              {#if f.chatId}
+                <button
+                  type="button"
+                  onclick={() => {
+                    onclose();
+                    store.openChat(f.chatId);
+                  }}
+                  title="Message {f.name}"
+                  aria-label="Message {f.name}"
+                  class="t-surface-2 t-radius-sm flex h-7.5 w-7.5 items-center justify-center transition active:scale-95"
+                  style="color: var(--fg-muted);"
+                >
+                  <MessageSquare class="h-3.5 w-3.5" />
+                </button>
+              {/if}
+
               {#if memberIds.has(f.summonerId)}
                 <span
                   class="t-radius-sm inline-flex shrink-0 items-center gap-1 px-2 py-1 text-[10px] font-bold uppercase"
@@ -187,6 +204,7 @@
                   Invite
                 </button>
               {/if}
+              </div>
             </div>
           {/each}
         {/if}

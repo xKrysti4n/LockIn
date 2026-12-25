@@ -39,6 +39,11 @@ class LockInStore {
   nowMs = $state<number>(Date.now());
   busyAction = $state<boolean>(false);
   lastAppliedBuildId = $state<string | null>(null);
+  chatOpen = $state<boolean>(false);
+  activeChatId = $state<string | null>(null);
+  private seenInviteIds = new Set<string>();
+  private seenMessageIds = new Set<string>();
+  private chatPrimed = false;
 
   private ws: WebSocket | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -104,6 +109,10 @@ class LockInStore {
   });
 
   ddragonVersion = $derived(this.catalog?.version || this.appState?.ddragonVersion || '16.24.1');
+
+  totalUnread = $derived(
+    (this.appState?.chats ?? []).reduce((sum, c) => sum + (c.unreadCount || 0), 0)
+  );
 
   readyCheckRemainingSec = $derived.by(() => {
     const rc = this.appState?.readyCheck;
@@ -373,6 +382,7 @@ class LockInStore {
       this.stateReceivedAtMs = Date.now();
       this.nowMs = this.stateReceivedAtMs;
       this.handlePhaseTransitions(msg.payload);
+      this.handleSocialUpdates(msg.payload);
       this.appState = msg.payload;
       return;
     }
@@ -423,6 +433,44 @@ class LockInStore {
     this.lastPhaseKey = phaseKey;
   }
 
+  private handleSocialUpdates(next: AppState): void {
+    // New lobby invites -> sound + vibration
+    let newInvite = false;
+    for (const inv of next.receivedInvites ?? []) {
+      if (!this.seenInviteIds.has(inv.invitationId)) {
+        this.seenInviteIds.add(inv.invitationId);
+        newInvite = true;
+      }
+    }
+    if (newInvite) {
+      alerts.playYourTurn();
+      navigator.vibrate?.([120, 60, 120]);
+    }
+
+    // New incoming chat messages
+    let newIncoming = false;
+    for (const conv of next.chats ?? []) {
+      for (const m of conv.messages) {
+        const key = `${conv.id}|${m.id}`;
+        if (this.seenMessageIds.has(key)) continue;
+        this.seenMessageIds.add(key);
+        if (this.chatPrimed && !m.fromMe) {
+          const viewing = this.chatOpen && this.activeChatId === conv.id;
+          if (!viewing) newIncoming = true;
+        }
+      }
+      // Keep the open conversation marked as read
+      if (this.chatOpen && this.activeChatId === conv.id && conv.unreadCount > 0) {
+        this.sendCommand({ type: 'open_chat', chatId: conv.id });
+      }
+    }
+    if (newIncoming) {
+      alerts.playTick();
+      navigator.vibrate?.(60);
+    }
+    this.chatPrimed = true;
+  }
+
   private sendCommand(payload: Record<string, unknown>, markBusy = false): void {
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
       this.showToast('Not connected to PC agent', 'error');
@@ -466,6 +514,39 @@ class LockInStore {
 
   refreshFriends(): void {
     this.sendCommand({ type: 'refresh_friends' });
+  }
+
+  acceptInvite(invitationId: string): void {
+    alerts.playConfirm();
+    this.sendCommand({ type: 'accept_invite', invitationId }, true);
+  }
+
+  declineInvite(invitationId: string): void {
+    alerts.playTick();
+    this.sendCommand({ type: 'decline_invite', invitationId });
+  }
+
+  /** Open the chat drawer (conversation list, or a specific conversation). */
+  openChat(chatId: string | null = null): void {
+    this.chatOpen = true;
+    this.activeChatId = chatId;
+    if (chatId) this.sendCommand({ type: 'open_chat', chatId });
+  }
+
+  closeChat(): void {
+    this.chatOpen = false;
+    this.activeChatId = null;
+  }
+
+  sendChat(chatId: string, body: string): boolean {
+    const text = body.trim();
+    if (!text) return false;
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      this.showToast('Not connected to PC agent', 'error');
+      return false;
+    }
+    this.sendCommand({ type: 'send_chat', chatId, body: text.slice(0, 500) });
+    return true;
   }
 
   acceptReadyCheck(): void {

@@ -1,9 +1,9 @@
 use crate::catalog::SkinCatalogCache;
 use crate::state::{
-    default_game_queues, now_epoch_ms, AgentMode, AppState, ChampAction, ChampSelectState,
-    ChampSelectTimer, ClientCommand, CommandEnvelope, FriendInfo, GamePhase, GameQueueInfo,
-    LobbyInvitation, LobbyMember, LobbyState, MasteryEntry, QueueState, ReadyCheckState, SkinInfo,
-    TeamSlot,
+    default_game_queues, now_epoch_ms, sort_conversations, AgentMode, AppState, ChampAction,
+    ChampSelectState, ChampSelectTimer, ChatConversation, ChatMessage, ClientCommand,
+    CommandEnvelope, FriendInfo, GamePhase, GameQueueInfo, LobbyInvitation, LobbyMember,
+    LobbyState, MasteryEntry, QueueState, ReadyCheckState, ReceivedInvite, SkinInfo, TeamSlot,
 };
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
@@ -26,6 +26,21 @@ struct PendingMockInvite {
     invited_at_ms: u64,
 }
 
+struct PendingMockReply {
+    chat_id: String,
+    due_ms: u64,
+    body: String,
+}
+
+const MOCK_REPLIES: &[&str] = &[
+    "gg, inv me",
+    "sure, 1 more game?",
+    "im mid or jungle, ur call",
+    "brb 2 min",
+    "lets go ranked flex",
+    "ok accepting now",
+];
+
 struct MockSim {
     stage: MockStage,
     stage_started_ms: u64,
@@ -37,7 +52,14 @@ struct MockSim {
     first_position: String,
     second_position: String,
     party_member_ids: Vec<i64>,
+    party_leader_id: i64,
     pending_invites: Vec<PendingMockInvite>,
+    received_invites: Vec<ReceivedInvite>,
+    auto_invite_sent: bool,
+    started_ms: u64,
+    chats: Vec<ChatConversation>,
+    pending_replies: Vec<PendingMockReply>,
+    msg_seq: u64,
     local_ban_hover: i64,
     local_ban_locked: Option<i64>,
     local_pick_hover: i64,
@@ -63,7 +85,14 @@ impl MockSim {
             first_position: "MIDDLE".into(),
             second_position: "TOP".into(),
             party_member_ids: Vec::new(),
+            party_leader_id: 1,
             pending_invites: Vec::new(),
+            received_invites: Vec::new(),
+            auto_invite_sent: false,
+            started_ms: now_epoch_ms(),
+            chats: mock_chats(),
+            pending_replies: Vec::new(),
+            msg_seq: 100,
             local_ban_hover: 0,
             local_ban_locked: None,
             local_pick_hover: 0,
@@ -166,6 +195,41 @@ impl MockSim {
             self.pending_invites = still_pending;
         }
 
+        // Friend replies to your chat messages
+        if !self.pending_replies.is_empty() {
+            let mut still = Vec::new();
+            for r in std::mem::take(&mut self.pending_replies) {
+                if now >= r.due_ms {
+                    self.msg_seq += 1;
+                    let id = format!("mock-msg-{}", self.msg_seq);
+                    if let Some(conv) = self.chats.iter_mut().find(|c| c.id == r.chat_id) {
+                        conv.push_message(ChatMessage {
+                            id,
+                            body: r.body,
+                            from_me: false,
+                            timestamp_ms: now,
+                        });
+                        conv.unread_count = conv.unread_count.saturating_add(1);
+                    }
+                    sort_conversations(&mut self.chats);
+                    changed = true;
+                } else {
+                    still.push(r);
+                }
+            }
+            self.pending_replies = still;
+        }
+
+        // A friend invites you once, ~15s after the simulator starts (demo realism)
+        if !self.auto_invite_sent
+            && now.saturating_sub(self.started_ms) >= 15_000
+            && matches!(self.stage, MockStage::None | MockStage::Lobby)
+        {
+            self.auto_invite_sent = true;
+            self.push_received_invite(1002, 440);
+            changed = true;
+        }
+
         match self.stage {
             MockStage::None | MockStage::Lobby => changed,
             MockStage::Matchmaking => {
@@ -235,6 +299,7 @@ impl MockSim {
         match cmd {
             ClientCommand::CreateLobby { queue_id, .. } => {
                 self.active_queue_id = queue_id;
+                self.party_leader_id = 1;
                 let max_party = self
                     .queues
                     .iter()
@@ -249,6 +314,7 @@ impl MockSim {
             }
             ClientCommand::LeaveLobby { .. } => {
                 self.party_member_ids.clear();
+                self.party_leader_id = 1;
                 self.pending_invites.clear();
                 self.set_stage(MockStage::None);
                 Ok(())
@@ -299,6 +365,83 @@ impl MockSim {
                 Ok(())
             }
             ClientCommand::RefreshFriends { .. } => Ok(()),
+            ClientCommand::AcceptInvite { invitation_id, .. } => {
+                let Some(pos) = self
+                    .received_invites
+                    .iter()
+                    .position(|i| i.invitation_id == invitation_id)
+                else {
+                    return Err("Invitation is no longer available".to_string());
+                };
+                if matches!(
+                    self.stage,
+                    MockStage::Matchmaking
+                        | MockStage::ReadyCheck { .. }
+                        | MockStage::ChampSelectBan
+                        | MockStage::ChampSelectPick
+                        | MockStage::ChampSelectFinalize
+                        | MockStage::InProgress
+                ) {
+                    return Err("Cannot join a lobby while in queue or in game".to_string());
+                }
+                let inv = self.received_invites.remove(pos);
+                self.active_queue_id = if inv.queue_id > 0 { inv.queue_id } else { 400 };
+                self.pending_invites.clear();
+                self.party_member_ids = vec![inv.from_summoner_id];
+                self.party_leader_id = inv.from_summoner_id;
+                self.set_stage(MockStage::Lobby);
+                Ok(())
+            }
+            ClientCommand::DeclineInvite { invitation_id, .. } => {
+                self.received_invites
+                    .retain(|i| i.invitation_id != invitation_id);
+                Ok(())
+            }
+            ClientCommand::OpenChat { chat_id, .. } => {
+                self.ensure_chat(&chat_id)?;
+                if let Some(conv) = self.chats.iter_mut().find(|c| c.id == chat_id) {
+                    conv.unread_count = 0;
+                }
+                Ok(())
+            }
+            ClientCommand::SendChat { chat_id, body, .. } => {
+                let text = body.trim().to_string();
+                if text.is_empty() {
+                    return Err("Message is empty".to_string());
+                }
+                if text.chars().count() > 500 {
+                    return Err("Message is too long (max 500 characters)".to_string());
+                }
+                self.ensure_chat(&chat_id)?;
+                let now = now_epoch_ms();
+                self.msg_seq += 1;
+                let id = format!("mock-msg-{}", self.msg_seq);
+                let reply_idx = (self.msg_seq as usize) % MOCK_REPLIES.len();
+                let friend_online = self
+                    .friends
+                    .iter()
+                    .find(|f| f.chat_id == chat_id)
+                    .map(|f| f.availability != "offline")
+                    .unwrap_or(false);
+                if let Some(conv) = self.chats.iter_mut().find(|c| c.id == chat_id) {
+                    conv.push_message(ChatMessage {
+                        id,
+                        body: text,
+                        from_me: true,
+                        timestamp_ms: now,
+                    });
+                    conv.unread_count = 0;
+                }
+                sort_conversations(&mut self.chats);
+                if friend_online {
+                    self.pending_replies.push(PendingMockReply {
+                        chat_id,
+                        due_ms: now + 1_400,
+                        body: MOCK_REPLIES[reply_idx].to_string(),
+                    });
+                }
+                Ok(())
+            }
             ClientCommand::AcceptReadyCheck { .. } => {
                 if let MockStage::ReadyCheck {
                     accepted_at: None,
@@ -414,6 +557,19 @@ impl MockSim {
                         self.lcu_connected = true;
                         self.set_stage(MockStage::Lobby);
                     }
+                    "receive_invite" => {
+                        let from = self
+                            .friends
+                            .iter()
+                            .filter(|f| f.availability == "chat")
+                            .map(|f| f.summoner_id)
+                            .find(|id| {
+                                !self.party_member_ids.contains(id)
+                                    && !self.received_invites.iter().any(|i| i.from_summoner_id == *id)
+                            })
+                            .unwrap_or(1002);
+                        self.push_received_invite(from, 440);
+                    }
                     "toggle_lcu" => {
                         self.lcu_connected = !self.lcu_connected;
                     }
@@ -445,6 +601,55 @@ impl MockSim {
         }
     }
 
+    fn push_received_invite(&mut self, from_summoner_id: i64, queue_id: i64) {
+        if self
+            .received_invites
+            .iter()
+            .any(|i| i.from_summoner_id == from_summoner_id)
+        {
+            return;
+        }
+        let from_name = self
+            .friends
+            .iter()
+            .find(|f| f.summoner_id == from_summoner_id)
+            .map(|f| f.name.clone())
+            .unwrap_or_else(|| "A friend".to_string());
+        let queue_name = self
+            .queues
+            .iter()
+            .find(|q| q.id == queue_id)
+            .map(|q| q.name.clone())
+            .unwrap_or_else(|| format!("Queue #{queue_id}"));
+        self.msg_seq += 1;
+        self.received_invites.push(ReceivedInvite {
+            invitation_id: format!("mock-recv-{}-{}", from_summoner_id, self.msg_seq),
+            from_summoner_id,
+            from_name,
+            queue_id,
+            queue_name,
+            can_accept: true,
+        });
+    }
+
+    fn ensure_chat(&mut self, chat_id: &str) -> Result<(), String> {
+        if self.chats.iter().any(|c| c.id == chat_id) {
+            return Ok(());
+        }
+        let friend = self
+            .friends
+            .iter()
+            .find(|f| f.chat_id == chat_id)
+            .ok_or_else(|| "Unknown friend".to_string())?;
+        self.chats.push(ChatConversation {
+            id: chat_id.to_string(),
+            name: friend.name.clone(),
+            unread_count: 0,
+            messages: Vec::new(),
+        });
+        Ok(())
+    }
+
     fn build_lobby(&self) -> Option<LobbyState> {
         if self.stage == MockStage::None {
             return None;
@@ -456,11 +661,12 @@ impl MockSim {
             .cloned()
             .unwrap_or_else(|| self.queues[0].clone());
 
+        let local_is_leader = self.party_leader_id == 1;
         let mut members = vec![LobbyMember {
             summoner_id: 1,
             puuid: "mock-local".into(),
             summoner_name: "LockInPlayer#EUW".into(),
-            is_leader: true,
+            is_leader: local_is_leader,
             is_local: true,
             ready: true,
             first_position: self.first_position.clone(),
@@ -473,7 +679,7 @@ impl MockSim {
                     summoner_id: f.summoner_id,
                     puuid: f.puuid.clone(),
                     summoner_name: f.name.clone(),
-                    is_leader: false,
+                    is_leader: f.summoner_id == self.party_leader_id,
                     is_local: false,
                     ready: true,
                     first_position: "JUNGLE".into(),
@@ -504,8 +710,8 @@ impl MockSim {
         Some(LobbyState {
             queue_id: q.id,
             queue_name: q.name,
-            can_start_activity: true,
-            is_leader: true,
+            can_start_activity: local_is_leader,
+            is_leader: local_is_leader,
             has_role_select: q.has_role_select,
             max_party_size: q.max_party_size,
             members,
@@ -596,6 +802,8 @@ impl MockSim {
             lobby,
             available_queues: self.queues.clone(),
             friends: self.friends.clone(),
+            received_invites: self.received_invites.clone(),
+            chats: self.chats.clone(),
             queue,
             ready_check,
             champ_select,
@@ -849,11 +1057,45 @@ impl MockSim {
     }
 }
 
+fn mock_chats() -> Vec<ChatConversation> {
+    let now = now_epoch_ms();
+    let msg = |id: &str, body: &str, from_me: bool, ago_s: u64| ChatMessage {
+        id: id.to_string(),
+        body: body.to_string(),
+        from_me,
+        timestamp_ms: now.saturating_sub(ago_s * 1000),
+    };
+    let mut chats = vec![
+        ChatConversation {
+            id: "mock-f1@eu1.pvp.net".into(),
+            name: "JungleDiff#EUW".into(),
+            unread_count: 1,
+            messages: vec![
+                msg("mock-msg-1", "u on?", false, 420),
+                msg("mock-msg-2", "ye 1 sec", true, 400),
+                msg("mock-msg-3", "duo ranked? i'll jungle", false, 90),
+            ],
+        },
+        ChatConversation {
+            id: "mock-f3@eu1.pvp.net".into(),
+            name: "SupportMain#EUW".into(),
+            unread_count: 0,
+            messages: vec![
+                msg("mock-msg-4", "that lulu game was insane", true, 3_600),
+                msg("mock-msg-5", "haha ty, gg", false, 3_500),
+            ],
+        },
+    ];
+    sort_conversations(&mut chats);
+    chats
+}
+
 fn mock_friends() -> Vec<FriendInfo> {
     vec![
         FriendInfo {
             summoner_id: 1001,
             puuid: "mock-f1".into(),
+            chat_id: "mock-f1@eu1.pvp.net".into(),
             name: "JungleDiff#EUW".into(),
             availability: "chat".into(),
             status_text: "Online".into(),
@@ -861,6 +1103,7 @@ fn mock_friends() -> Vec<FriendInfo> {
         FriendInfo {
             summoner_id: 1002,
             puuid: "mock-f2".into(),
+            chat_id: "mock-f2@eu1.pvp.net".into(),
             name: "KiteMaster#EUNE".into(),
             availability: "chat".into(),
             status_text: "Online".into(),
@@ -868,6 +1111,7 @@ fn mock_friends() -> Vec<FriendInfo> {
         FriendInfo {
             summoner_id: 1003,
             puuid: "mock-f3".into(),
+            chat_id: "mock-f3@eu1.pvp.net".into(),
             name: "SupportMain#EUW".into(),
             availability: "chat".into(),
             status_text: "Online".into(),
@@ -875,6 +1119,7 @@ fn mock_friends() -> Vec<FriendInfo> {
         FriendInfo {
             summoner_id: 1004,
             puuid: "mock-f4".into(),
+            chat_id: "mock-f4@eu1.pvp.net".into(),
             name: "FlashOnD#PL".into(),
             availability: "chat".into(),
             status_text: "Online".into(),
@@ -882,6 +1127,7 @@ fn mock_friends() -> Vec<FriendInfo> {
         FriendInfo {
             summoner_id: 1005,
             puuid: "mock-f5".into(),
+            chat_id: "mock-f5@eu1.pvp.net".into(),
             name: "AFKInBase#EUW".into(),
             availability: "away".into(),
             status_text: "Away".into(),
@@ -889,6 +1135,7 @@ fn mock_friends() -> Vec<FriendInfo> {
         FriendInfo {
             summoner_id: 1006,
             puuid: "mock-f6".into(),
+            chat_id: "mock-f6@eu1.pvp.net".into(),
             name: "RivenOneTrick#EUW".into(),
             availability: "dnd".into(),
             status_text: "In Game".into(),
@@ -896,6 +1143,7 @@ fn mock_friends() -> Vec<FriendInfo> {
         FriendInfo {
             summoner_id: 1007,
             puuid: "mock-f7".into(),
+            chat_id: "mock-f7@eu1.pvp.net".into(),
             name: "AramEnjoyer#PL".into(),
             availability: "offline".into(),
             status_text: "Offline".into(),

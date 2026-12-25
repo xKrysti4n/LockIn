@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import ChampSelectView from './components/ChampSelectView.svelte';
+  import ChatSheet from './components/ChatSheet.svelte';
   import HeaderBar from './components/HeaderBar.svelte';
+  import InviteBanner from './components/InviteBanner.svelte';
   import LobbyQueueView from './components/LobbyQueueView.svelte';
   import MockToolbar from './components/MockToolbar.svelte';
   import PairScreen from './components/PairScreen.svelte';
@@ -39,7 +41,12 @@
   {:else if store.appState?.lcuConnected && phase === 'ChampSelect'}
     <ChampSelectView />
   {:else}
+    <InviteBanner />
     <LobbyQueueView />
+  {/if}
+
+  {#if !needsPairing}
+    <ChatSheet />
   {/if}
 
   <MockToolbar />

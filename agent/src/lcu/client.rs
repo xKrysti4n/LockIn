@@ -5,6 +5,20 @@ use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION};
 use serde_json::{json, Value};
 use std::time::Duration;
 
+/// Percent-encode a single URL path segment (keeps unreserved chars and `@`, which LCU chat ids use).
+pub fn encode_path_segment(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for b in raw.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' | b'@' => {
+                out.push(b as char)
+            }
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
 #[derive(Clone)]
 pub struct LcuRestClient {
     base_url: String,
@@ -181,6 +195,62 @@ impl LcuRestClient {
             )
             .await?;
         Ok(())
+    }
+
+    pub async fn accept_received_invite(&self, invitation_id: &str) -> Result<(), String> {
+        self.post_empty(&format!(
+            "/lol-lobby/v2/received-invitations/{}/accept",
+            encode_path_segment(invitation_id)
+        ))
+        .await
+    }
+
+    pub async fn decline_received_invite(&self, invitation_id: &str) -> Result<(), String> {
+        self.post_empty(&format!(
+            "/lol-lobby/v2/received-invitations/{}/decline",
+            encode_path_segment(invitation_id)
+        ))
+        .await
+    }
+
+    /// Ensure a 1:1 chat conversation exists with the given friend chat id (pid).
+    pub async fn open_conversation(&self, chat_id: &str) -> Result<(), String> {
+        let _ = self
+            .post_json(
+                "/lol-chat/v1/conversations",
+                json!({ "id": chat_id, "type": "chat" }),
+            )
+            .await?;
+        Ok(())
+    }
+
+    pub async fn get_conversation_messages(&self, chat_id: &str) -> Result<Value, String> {
+        self.get_json(&format!(
+            "/lol-chat/v1/conversations/{}/messages",
+            encode_path_segment(chat_id)
+        ))
+        .await
+    }
+
+    pub async fn send_chat_message(&self, chat_id: &str, body: &str) -> Result<Value, String> {
+        self.post_json(
+            &format!(
+                "/lol-chat/v1/conversations/{}/messages",
+                encode_path_segment(chat_id)
+            ),
+            json!({ "body": body, "type": "chat" }),
+        )
+        .await
+    }
+
+    /// Best-effort: mark a conversation as read in the League Client.
+    pub async fn mark_conversation_read(&self, chat_id: &str) {
+        let _ = self
+            .put_json(
+                &format!("/lol-chat/v1/conversations/{}", encode_path_segment(chat_id)),
+                json!({ "unreadMessageCount": 0 }),
+            )
+            .await;
     }
 
     pub async fn start_matchmaking(&self) -> Result<(), String> {

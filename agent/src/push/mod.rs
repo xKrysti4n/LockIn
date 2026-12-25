@@ -364,6 +364,9 @@ pub fn spawn_push_watcher(mut state_rx: watch::Receiver<AppState>, push: PushMan
     tokio::spawn(async move {
         let mut prev_phase = GamePhase::None;
         let mut last_notified_action_id: Option<i64> = None;
+        let mut seen_invites: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut seen_messages: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut chat_primed = false;
 
         while state_rx.changed().await.is_ok() {
             let snapshot = state_rx.borrow_and_update().clone();
@@ -429,6 +432,49 @@ pub fn spawn_push_watcher(mut state_rx: watch::Receiver<AppState>, push: PushMan
             } else {
                 last_notified_action_id = None;
             }
+
+            // 3. Lobby invite from a friend
+            for inv in &snapshot.received_invites {
+                if seen_invites.insert(inv.invitation_id.clone())
+                    && push.subscription_count().await > 0
+                {
+                    let push_clone = push.clone();
+                    let payload = PushNotificationPayload {
+                        title: format!("{} invited you", inv.from_name),
+                        body: format!("{} - tap to accept", inv.queue_name),
+                        tag: "lockin-invite".into(),
+                        url: "/".into(),
+                        kind: "invite".into(),
+                    };
+                    tokio::spawn(async move {
+                        let _ = push_clone.send_to_all(&payload).await;
+                    });
+                }
+            }
+
+            // 4. New incoming chat messages (skip history present at startup)
+            for conv in &snapshot.chats {
+                for msg in &conv.messages {
+                    let is_new = seen_messages.insert(format!("{}|{}", conv.id, msg.id));
+                    if is_new && chat_primed && !msg.from_me && conv.unread_count > 0 {
+                        if push.subscription_count().await > 0 {
+                            let push_clone = push.clone();
+                            let body: String = msg.body.chars().take(140).collect();
+                            let payload = PushNotificationPayload {
+                                title: conv.name.clone(),
+                                body,
+                                tag: format!("lockin-chat-{}", conv.id),
+                                url: "/".into(),
+                                kind: "chat".into(),
+                            };
+                            tokio::spawn(async move {
+                                let _ = push_clone.send_to_all(&payload).await;
+                            });
+                        }
+                    }
+                }
+            }
+            chat_primed = true;
 
             prev_phase = snapshot.phase;
         }

@@ -1,13 +1,170 @@
 use crate::catalog::{loading_url_for, splash_url_for, SkinCatalogCache};
 use crate::state::{
-    default_game_queues, now_epoch_ms, ChampAction, ChampSelectState, ChampSelectTimer,
-    FriendInfo, GameQueueInfo, LobbyInvitation, LobbyMember, LobbyState, MasteryEntry, QueueState,
-    ReadyCheckState, SkinInfo, TeamSlot,
+    default_game_queues, now_epoch_ms, parse_iso8601_ms, sort_conversations, ChampAction,
+    ChampSelectState, ChampSelectTimer, ChatConversation, ChatMessage, FriendInfo, GameQueueInfo,
+    LobbyInvitation, LobbyMember, LobbyState, MasteryEntry, QueueState, ReadyCheckState,
+    ReceivedInvite, SkinInfo, TeamSlot, MAX_CHAT_MESSAGES,
 };
 use serde_json::Value;
 
 pub fn parse_summoner_id(val: &Value) -> i64 {
     val.get("summonerId").and_then(Value::as_i64).unwrap_or(0)
+}
+
+/// `/lol-lobby/v2/received-invitations` -> pending invites from friends.
+pub fn parse_received_invites(
+    val: &Value,
+    friends: &[FriendInfo],
+    queues: &[GameQueueInfo],
+) -> Vec<ReceivedInvite> {
+    let Some(arr) = val.as_array() else {
+        return Vec::new();
+    };
+    arr.iter()
+        .filter_map(|inv| {
+            let state = inv.get("state").and_then(Value::as_str).unwrap_or("");
+            if state != "Pending" {
+                return None;
+            }
+            let invitation_id = inv
+                .get("invitationId")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())?
+                .to_string();
+            let from_summoner_id = inv
+                .get("fromSummonerId")
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+            let from_name = friends
+                .iter()
+                .find(|f| f.summoner_id == from_summoner_id)
+                .map(|f| f.name.clone())
+                .unwrap_or_else(|| "A friend".to_string());
+            let queue_id = inv
+                .get("gameConfig")
+                .and_then(|g| g.get("queueId"))
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+            let queue_name = queues
+                .iter()
+                .find(|q| q.id == queue_id)
+                .map(|q| q.name.clone())
+                .unwrap_or_else(|| {
+                    if queue_id > 0 {
+                        format!("Queue #{queue_id}")
+                    } else {
+                        "Custom Lobby".to_string()
+                    }
+                });
+            let can_accept = inv
+                .get("canAcceptInvitation")
+                .and_then(Value::as_bool)
+                .unwrap_or(true);
+            Some(ReceivedInvite {
+                invitation_id,
+                from_summoner_id,
+                from_name,
+                queue_id,
+                queue_name,
+                can_accept,
+            })
+        })
+        .collect()
+}
+
+/// Parse a single LCU chat message object. Returns `None` for non-chat (system) messages.
+pub fn parse_chat_message(val: &Value, local_chat_id: &str) -> Option<ChatMessage> {
+    let kind = val.get("type").and_then(Value::as_str).unwrap_or("chat");
+    if kind != "chat" {
+        return None;
+    }
+    let id = val.get("id").and_then(Value::as_str)?.to_string();
+    let body = val.get("body").and_then(Value::as_str).unwrap_or("").to_string();
+    if body.is_empty() {
+        return None;
+    }
+    let from_id = val.get("fromId").and_then(Value::as_str).unwrap_or("");
+    let from_me = !local_chat_id.is_empty() && from_id == local_chat_id;
+    let timestamp_ms = val
+        .get("timestamp")
+        .and_then(Value::as_str)
+        .and_then(parse_iso8601_ms)
+        .unwrap_or_else(now_epoch_ms);
+    Some(ChatMessage {
+        id,
+        body,
+        from_me,
+        timestamp_ms,
+    })
+}
+
+pub fn parse_chat_messages(val: &Value, local_chat_id: &str) -> Vec<ChatMessage> {
+    let Some(arr) = val.as_array() else {
+        return Vec::new();
+    };
+    let mut msgs: Vec<ChatMessage> = arr
+        .iter()
+        .filter_map(|m| parse_chat_message(m, local_chat_id))
+        .collect();
+    msgs.sort_by_key(|m| m.timestamp_ms);
+    if msgs.len() > MAX_CHAT_MESSAGES {
+        let excess = msgs.len() - MAX_CHAT_MESSAGES;
+        msgs.drain(..excess);
+    }
+    msgs
+}
+
+/// Display name for a conversation, preferring the friends list name (`Name#TAG`).
+pub fn conversation_display_name(conv: &Value, chat_id: &str, friends: &[FriendInfo]) -> String {
+    if let Some(f) = friends.iter().find(|f| f.chat_id == chat_id) {
+        return f.name.clone();
+    }
+    let game_name = conv.get("gameName").and_then(Value::as_str).unwrap_or("");
+    let tag = conv.get("gameTag").and_then(Value::as_str).unwrap_or("");
+    if !game_name.is_empty() && !tag.is_empty() {
+        return format!("{game_name}#{tag}");
+    }
+    conv.get("name")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Friend")
+        .to_string()
+}
+
+/// `/lol-chat/v1/conversations` -> 1:1 chat conversations (without message history; only lastMessage).
+pub fn parse_conversations(
+    val: &Value,
+    local_chat_id: &str,
+    friends: &[FriendInfo],
+) -> Vec<ChatConversation> {
+    let Some(arr) = val.as_array() else {
+        return Vec::new();
+    };
+    let mut out: Vec<ChatConversation> = arr
+        .iter()
+        .filter(|c| c.get("type").and_then(Value::as_str) == Some("chat"))
+        .filter_map(|c| {
+            let id = c.get("id").and_then(Value::as_str)?.to_string();
+            let name = conversation_display_name(c, &id, friends);
+            let unread_count = c
+                .get("unreadMessageCount")
+                .and_then(Value::as_u64)
+                .unwrap_or(0) as u32;
+            let messages = c
+                .get("lastMessage")
+                .and_then(|m| parse_chat_message(m, local_chat_id))
+                .into_iter()
+                .collect();
+            Some(ChatConversation {
+                id,
+                name,
+                unread_count,
+                messages,
+            })
+        })
+        .collect();
+    sort_conversations(&mut out);
+    out
 }
 
 pub fn parse_available_queues(val: &Value) -> Vec<GameQueueInfo> {
@@ -105,6 +262,12 @@ pub fn parse_friends(val: &Value) -> Vec<FriendInfo> {
                 .and_then(Value::as_str)
                 .unwrap_or("")
                 .to_string();
+            let chat_id = f
+                .get("pid")
+                .or_else(|| f.get("id"))
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
             let game_name = f.get("gameName").and_then(Value::as_str).unwrap_or("");
             let tag = f
                 .get("gameTag")
@@ -155,6 +318,7 @@ pub fn parse_friends(val: &Value) -> Vec<FriendInfo> {
             Some(FriendInfo {
                 summoner_id,
                 puuid,
+                chat_id,
                 name,
                 availability,
                 status_text,

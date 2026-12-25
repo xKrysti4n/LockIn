@@ -1,5 +1,15 @@
 <script lang="ts">
-  import { Download, LogOut, Palette, Sun, SunDim, Volume2, VolumeX, WifiOff } from 'lucide-svelte';
+  import {
+    Download,
+    LogOut,
+    MessageSquare,
+    Palette,
+    Sun,
+    SunDim,
+    Volume2,
+    VolumeX,
+    WifiOff,
+  } from 'lucide-svelte';
   import { pwaInstall } from '../lib/pwa.svelte';
   import { store } from '../lib/store.svelte';
   import { theme } from '../lib/theme.svelte';
@@ -90,6 +100,29 @@
       >
         <Download class="h-3.5 w-3.5" />
         <span>PWA</span>
+      </button>
+    {/if}
+
+    {#if store.token && lcuConnected}
+      <button
+        type="button"
+        onclick={() => store.openChat()}
+        title="Chat"
+        aria-label="Open chat{store.totalUnread > 0 ? ` (${store.totalUnread} unread)` : ''}"
+        class="t-radius-sm relative flex h-8.5 w-8.5 items-center justify-center border transition active:scale-95"
+        style={store.totalUnread > 0
+          ? 'border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent);'
+          : 'border-color: var(--border); background: var(--surface); color: var(--fg-muted);'}
+      >
+        <MessageSquare class="h-4 w-4" />
+        {#if store.totalUnread > 0}
+          <span
+            class="absolute -top-1.5 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-extrabold"
+            style="background: var(--accent); color: var(--accent-fg);"
+          >
+            {store.totalUnread > 9 ? '9+' : store.totalUnread}
+          </span>
+        {/if}
       </button>
     {/if}
 

@@ -51,9 +51,33 @@ export interface LobbyState {
 export interface FriendInfo {
   summonerId: number;
   puuid: string;
+  chatId: string;
   name: string;
   availability: string;
   statusText: string;
+}
+
+export interface ReceivedInvite {
+  invitationId: string;
+  fromSummonerId: number;
+  fromName: string;
+  queueId: number;
+  queueName: string;
+  canAccept: boolean;
+}
+
+export interface ChatMessage {
+  id: string;
+  body: string;
+  fromMe: boolean;
+  timestampMs: number;
+}
+
+export interface ChatConversation {
+  id: string;
+  name: string;
+  unreadCount: number;
+  messages: ChatMessage[];
 }
 
 export interface QueueState {
@@ -145,6 +169,8 @@ export interface AppState {
   lobby: LobbyState | null;
   availableQueues: GameQueueInfo[];
   friends: FriendInfo[];
+  receivedInvites: ReceivedInvite[];
+  chats: ChatConversation[];
   queue: QueueState | null;
   readyCheck: ReadyCheckState | null;
   champSelect: ChampSelectState | null;
