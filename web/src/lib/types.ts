@@ -10,6 +10,52 @@ export type GamePhase =
   | 'EndOfGame'
   | { Other: string };
 
+export interface GameQueueInfo {
+  id: number;
+  name: string;
+  shortName: string;
+  mapName: string;
+  hasRoleSelect: boolean;
+  maxPartySize: number;
+}
+
+export interface LobbyMember {
+  summonerId: number;
+  puuid: string;
+  summonerName: string;
+  isLeader: boolean;
+  isLocal: boolean;
+  ready: boolean;
+  firstPosition: string;
+  secondPosition: string;
+}
+
+export interface LobbyInvitation {
+  invitationId: string;
+  toSummonerId: number;
+  toSummonerName: string;
+  state: string;
+}
+
+export interface LobbyState {
+  queueId: number;
+  queueName: string;
+  canStartActivity: boolean;
+  isLeader: boolean;
+  hasRoleSelect: boolean;
+  maxPartySize: number;
+  members: LobbyMember[];
+  invitations: LobbyInvitation[];
+}
+
+export interface FriendInfo {
+  summonerId: number;
+  puuid: string;
+  name: string;
+  availability: string;
+  statusText: string;
+}
+
 export interface QueueState {
   timeInQueue: number;
   estimatedQueueTime: number;
@@ -96,6 +142,9 @@ export interface AppState {
   summonerName: string;
   ddragonVersion: string;
   phase: GamePhase;
+  lobby: LobbyState | null;
+  availableQueues: GameQueueInfo[];
+  friends: FriendInfo[];
   queue: QueueState | null;
   readyCheck: ReadyCheckState | null;
   champSelect: ChampSelectState | null;

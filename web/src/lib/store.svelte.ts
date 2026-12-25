@@ -433,6 +433,41 @@ class LockInStore {
     this.ws.send(JSON.stringify({ ...payload, requestId }));
   }
 
+  createLobby(queueId: number): void {
+    alerts.playTick();
+    this.sendCommand({ type: 'create_lobby', queueId }, true);
+  }
+
+  leaveLobby(): void {
+    alerts.playTick();
+    this.sendCommand({ type: 'leave_lobby' }, true);
+  }
+
+  setPositions(firstPreference: string, secondPreference: string): void {
+    alerts.playTick();
+    this.sendCommand({ type: 'set_positions', firstPreference, secondPreference });
+  }
+
+  inviteFriend(summonerId: number, name: string): void {
+    alerts.playConfirm();
+    this.sendCommand({ type: 'invite_friend', summonerId });
+    this.showToast(`Invited ${name}`, 'success');
+  }
+
+  startQueue(): void {
+    alerts.playConfirm();
+    this.sendCommand({ type: 'start_queue' }, true);
+  }
+
+  cancelQueue(): void {
+    alerts.playTick();
+    this.sendCommand({ type: 'cancel_queue' }, true);
+  }
+
+  refreshFriends(): void {
+    this.sendCommand({ type: 'refresh_friends' });
+  }
+
   acceptReadyCheck(): void {
     alerts.playConfirm();
     this.sendCommand({ type: 'accept_ready_check' }, true);

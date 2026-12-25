@@ -129,6 +129,70 @@ impl LcuRestClient {
         Ok(())
     }
 
+    pub async fn put_json(&self, path: &str, body: Value) -> Result<(), String> {
+        let url = format!("{}{}", self.base_url, path);
+        let resp = self
+            .http
+            .put(&url)
+            .json(&body)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let text = resp.text().await.unwrap_or_default();
+            return Err(format!("LCU PUT {path} failed ({status}): {text}"));
+        }
+        Ok(())
+    }
+
+    pub async fn create_lobby(&self, queue_id: i64) -> Result<(), String> {
+        let _ = self
+            .post_json("/lol-lobby/v2/lobby", json!({ "queueId": queue_id }))
+            .await?;
+        Ok(())
+    }
+
+    pub async fn leave_lobby(&self) -> Result<(), String> {
+        self.delete_path("/lol-lobby/v2/lobby").await
+    }
+
+    pub async fn set_position_preferences(
+        &self,
+        first_preference: &str,
+        second_preference: &str,
+    ) -> Result<(), String> {
+        self.put_json(
+            "/lol-lobby/v2/lobby/members/localMember/position-preferences",
+            json!({
+                "firstPreference": first_preference,
+                "secondPreference": second_preference
+            }),
+        )
+        .await
+    }
+
+    pub async fn invite_to_lobby(&self, summoner_id: i64) -> Result<(), String> {
+        let _ = self
+            .post_json(
+                "/lol-lobby/v2/lobby/invitations",
+                json!([{ "toSummonerId": summoner_id }]),
+            )
+            .await?;
+        Ok(())
+    }
+
+    pub async fn start_matchmaking(&self) -> Result<(), String> {
+        self.post_empty("/lol-lobby/v2/lobby/matchmaking/search")
+            .await
+    }
+
+    pub async fn cancel_matchmaking(&self) -> Result<(), String> {
+        self.delete_path("/lol-lobby/v2/lobby/matchmaking/search")
+            .await
+    }
+
     pub async fn accept_ready_check(&self) -> Result<(), String> {
         self.post_empty("/lol-matchmaking/v1/ready-check/accept")
             .await

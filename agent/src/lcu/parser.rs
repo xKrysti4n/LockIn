@@ -1,9 +1,326 @@
 use crate::catalog::{loading_url_for, splash_url_for, SkinCatalogCache};
 use crate::state::{
-    now_epoch_ms, ChampAction, ChampSelectState, ChampSelectTimer, MasteryEntry, QueueState,
+    default_game_queues, now_epoch_ms, ChampAction, ChampSelectState, ChampSelectTimer,
+    FriendInfo, GameQueueInfo, LobbyInvitation, LobbyMember, LobbyState, MasteryEntry, QueueState,
     ReadyCheckState, SkinInfo, TeamSlot,
 };
 use serde_json::Value;
+
+pub fn parse_summoner_id(val: &Value) -> i64 {
+    val.get("summonerId").and_then(Value::as_i64).unwrap_or(0)
+}
+
+pub fn parse_available_queues(val: &Value) -> Vec<GameQueueInfo> {
+    let Some(arr) = val.as_array() else {
+        return default_game_queues();
+    };
+
+    // Priority order for popular League queues
+    let priority: &[i64] = &[420, 440, 400, 480, 490, 450, 1700, 1900, 900, 1090, 1100];
+    let mut found: Vec<GameQueueInfo> = Vec::new();
+
+    for q in arr {
+        let id = q.get("id").and_then(Value::as_i64).unwrap_or(0);
+        let avail = q
+            .get("queueAvailability")
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        if avail != "Available" || !priority.contains(&id) {
+            continue;
+        }
+        if found.iter().any(|x| x.id == id) {
+            continue;
+        }
+
+        let raw_name = q
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("Queue");
+        let short_name = match id {
+            420 => "Solo/Duo".to_string(),
+            440 => "Flex 5v5".to_string(),
+            400 => "Draft".to_string(),
+            480 => "Swiftplay".to_string(),
+            490 => "Quickplay".to_string(),
+            450 => "ARAM".to_string(),
+            1700 => "Arena".to_string(),
+            1900 => "URF".to_string(),
+            900 => "ARURF".to_string(),
+            1090 => "TFT Normal".to_string(),
+            1100 => "TFT Ranked".to_string(),
+            _ => raw_name.to_string(),
+        };
+        let map_id = q.get("mapId").and_then(Value::as_i64).unwrap_or(11);
+        let map_name = match map_id {
+            11 => "Summoner's Rift",
+            12 => "Howling Abyss",
+            30 => "Rings of Wrath",
+            22 => "Convergence",
+            _ => "Rift",
+        }
+        .to_string();
+
+        let has_role_select = q
+            .get("showPositionSelector")
+            .and_then(Value::as_bool)
+            .unwrap_or(matches!(id, 400 | 420 | 440));
+        let max_party_size = q
+            .get("maximumParticipantListSize")
+            .and_then(Value::as_i64)
+            .unwrap_or(if id == 420 || id == 1700 { 2 } else { 5 }) as i32;
+
+        found.push(GameQueueInfo {
+            id,
+            name: raw_name.to_string(),
+            short_name,
+            map_name,
+            has_role_select,
+            max_party_size,
+        });
+    }
+
+    if found.is_empty() {
+        return default_game_queues();
+    }
+
+    found.sort_by_key(|q| priority.iter().position(|&p| p == q.id).unwrap_or(99));
+    found
+}
+
+pub fn parse_friends(val: &Value) -> Vec<FriendInfo> {
+    let Some(arr) = val.as_array() else {
+        return Vec::new();
+    };
+
+    let mut friends: Vec<FriendInfo> = arr
+        .iter()
+        .filter_map(|f| {
+            let summoner_id = f.get("summonerId").and_then(Value::as_i64).unwrap_or(0);
+            if summoner_id <= 0 {
+                return None;
+            }
+            let puuid = f
+                .get("puuid")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let game_name = f.get("gameName").and_then(Value::as_str).unwrap_or("");
+            let tag = f
+                .get("gameTag")
+                .or_else(|| f.get("tagLine"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let name = if !game_name.is_empty() && !tag.is_empty() {
+                format!("{game_name}#{tag}")
+            } else if !game_name.is_empty() {
+                game_name.to_string()
+            } else {
+                f.get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or("Friend")
+                    .to_string()
+            };
+
+            let availability = f
+                .get("availability")
+                .and_then(Value::as_str)
+                .unwrap_or("offline")
+                .to_ascii_lowercase();
+
+            let game_status = f
+                .get("lol")
+                .and_then(|l| l.get("gameStatus"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+
+            let status_text = match availability.as_str() {
+                "chat" => match game_status {
+                    "inQueue" => "In Queue",
+                    "hosting_Ranked_Solo_5x5" | "hosting_Normal" | "hosting_ARAM" => "In Lobby",
+                    s if s.starts_with("hosting_") => "In Lobby",
+                    _ => "Online",
+                },
+                "dnd" => match game_status {
+                    "inGame" => "In Game",
+                    "championSelect" => "Champ Select",
+                    _ => "In Game",
+                },
+                "away" => "Away",
+                "mobile" => "Mobile",
+                _ => "Offline",
+            }
+            .to_string();
+
+            Some(FriendInfo {
+                summoner_id,
+                puuid,
+                name,
+                availability,
+                status_text,
+            })
+        })
+        .collect();
+
+    let rank = |avail: &str| -> u8 {
+        match avail {
+            "chat" => 0,
+            "away" => 1,
+            "dnd" => 2,
+            "mobile" => 3,
+            _ => 4,
+        }
+    };
+
+    friends.sort_by(|a, b| {
+        rank(&a.availability)
+            .cmp(&rank(&b.availability))
+            .then_with(|| a.name.to_ascii_lowercase().cmp(&b.name.to_ascii_lowercase()))
+    });
+    friends.truncate(120);
+    friends
+}
+
+pub fn parse_lobby(
+    val: &Value,
+    local_summoner_id: i64,
+    friends: &[FriendInfo],
+    queues: &[GameQueueInfo],
+) -> Option<LobbyState> {
+    let game_cfg = val.get("gameConfig")?;
+    let queue_id = game_cfg.get("queueId").and_then(Value::as_i64).unwrap_or(0);
+    if queue_id <= 0 {
+        return None;
+    }
+
+    let matched_queue = queues.iter().find(|q| q.id == queue_id);
+    let queue_name = matched_queue
+        .map(|q| q.name.clone())
+        .unwrap_or_else(|| format!("Queue #{queue_id}"));
+    let has_role_select = game_cfg
+        .get("showPositionSelector")
+        .and_then(Value::as_bool)
+        .unwrap_or_else(|| matched_queue.map(|q| q.has_role_select).unwrap_or(false));
+    let max_party_size = game_cfg
+        .get("maxLobbySize")
+        .and_then(Value::as_i64)
+        .unwrap_or_else(|| matched_queue.map(|q| q.max_party_size as i64).unwrap_or(5))
+        as i32;
+
+    let can_start_activity = val
+        .get("canStartActivity")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+
+    let local_member = val.get("localMember");
+    let local_id = local_member
+        .and_then(|m| m.get("summonerId"))
+        .and_then(Value::as_i64)
+        .unwrap_or(local_summoner_id);
+    let is_leader = local_member
+        .and_then(|m| m.get("isLeader"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+
+    let members: Vec<LobbyMember> = val
+        .get("members")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .map(|m| {
+                    let sid = m.get("summonerId").and_then(Value::as_i64).unwrap_or(0);
+                    let puuid = m
+                        .get("puuid")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let raw_name = m
+                        .get("summonerName")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(ToString::to_string)
+                        .or_else(|| {
+                            friends
+                                .iter()
+                                .find(|f| f.summoner_id == sid)
+                                .map(|f| f.name.clone())
+                        })
+                        .unwrap_or_else(|| {
+                            if sid == local_id {
+                                "You".to_string()
+                            } else {
+                                format!("Player #{sid}")
+                            }
+                        });
+
+                    LobbyMember {
+                        summoner_id: sid,
+                        puuid,
+                        summoner_name: raw_name,
+                        is_leader: m.get("isLeader").and_then(Value::as_bool).unwrap_or(false),
+                        is_local: sid == local_id,
+                        ready: m.get("ready").and_then(Value::as_bool).unwrap_or(true),
+                        first_position: m
+                            .get("firstPositionPreference")
+                            .and_then(Value::as_str)
+                            .unwrap_or("UNSELECTED")
+                            .to_string(),
+                        second_position: m
+                            .get("secondPositionPreference")
+                            .and_then(Value::as_str)
+                            .unwrap_or("UNSELECTED")
+                            .to_string(),
+                    }
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let invitations: Vec<LobbyInvitation> = val
+        .get("invitations")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|inv| {
+                    let to_sid = inv.get("toSummonerId").and_then(Value::as_i64)?;
+                    let state = inv
+                        .get("state")
+                        .and_then(Value::as_str)
+                        .unwrap_or("Pending")
+                        .to_string();
+                    let invitation_id = inv
+                        .get("invitationId")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_string();
+                    let to_name = friends
+                        .iter()
+                        .find(|f| f.summoner_id == to_sid)
+                        .map(|f| f.name.clone())
+                        .unwrap_or_else(|| format!("Summoner #{to_sid}"));
+
+                    Some(LobbyInvitation {
+                        invitation_id,
+                        to_summoner_id: to_sid,
+                        to_summoner_name: to_name,
+                        state,
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
+    Some(LobbyState {
+        queue_id,
+        queue_name,
+        can_start_activity,
+        is_leader,
+        has_role_select,
+        max_party_size,
+        members,
+        invitations,
+    })
+}
 
 pub fn parse_summoner_name(val: &Value) -> String {
     let game_name = val.get("gameName").and_then(Value::as_str).unwrap_or("");

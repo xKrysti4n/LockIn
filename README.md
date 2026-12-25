@@ -20,7 +20,7 @@
 
 <br />
 
-Start queue on your PC, walk away with your phone. Accept **Ready Check**, ban, hover, lock in, swap **Summoner Spells**, import **1-tap U.GG meta runes**, and equip your **skin** — all one-handed from a fast Android & iOS PWA.
+Create a lobby, pick your game mode &amp; roles, invite friends, and start queue right from your phone. Accept **Ready Check**, ban, hover, lock in, swap **Summoner Spells**, import **1-tap U.GG meta runes**, and equip your **skin** — all one-handed from a fast Android & iOS PWA.
 
 **~5 MB** single `.exe` &middot; **&lt;15 MB** RAM &middot; **~52 KB** gzipped PWA &middot; **0** Electron / Overwolf &middot; **100%** Vanguard-safe LCU API.
 
@@ -39,8 +39,8 @@ Start queue on your PC, walk away with your phone. Accept **Ready Check**, ban, 
     <td valign="top">
       <h3>The "Step Away From PC" Flow</h3>
       <ol>
-        <li><strong>Queue &amp; Wake Lock</strong> — Live queue timer with Screen Wake Lock so your phone never sleeps while searching.</li>
-        <li><strong>Ready Check Alert</strong> — Synthesized Hextech chime, vibration, and locked-screen Web Push with giant thumb-zone <strong>Accept / Decline</strong>.</li>
+        <li><strong>Remote Lobby, Friends &amp; Queue</strong> — Choose game mode (<em>Ranked Solo/Duo, Flex, Draft, Swiftplay, ARAM, Arena</em>), set primary/secondary roles, invite online friends in 1 tap, and start or cancel queue from your phone.</li>
+        <li><strong>Ready Check Alert</strong> — Synthesized chime, vibration, and locked-screen Web Push with giant thumb-zone <strong>Accept / Decline</strong>.</li>
         <li><strong>One-Handed Champ Select</strong> — Pinned <strong>Top Mastery</strong> quick-bar, instant search &amp; class filters, live ally/enemy draft drawer, hover, ban &amp; lock-in.</li>
         <li><strong>1-Tap Meta Runes</strong> — Live patch builds from <strong>U.GG</strong> &amp; <strong>Riot LCU</strong> (<em>Most Popular</em> / <em>Highest Winrate</em>) imported directly as <code>LockIn: &lt;Champ&gt;</code>.</li>
         <li><strong>Skins &amp; Flash D/F</strong> — Swipeable HD splash-art carousel of owned skins + Summoner Spells with remembered <strong>Flash <code>D</code> / <code>F</code></strong> key preference.</li>

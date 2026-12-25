@@ -6,12 +6,14 @@ use crate::catalog::SkinCatalogCache;
 use crate::lcu::client::LcuRestClient;
 use crate::lcu::discovery::{discover_lcu, LcuCredentials};
 use crate::lcu::parser::{
-    parse_champ_select, parse_id_list, parse_mastery, parse_queue_state, parse_ready_check,
-    parse_skin_carousel, parse_summoner_name,
+    parse_available_queues, parse_champ_select, parse_friends, parse_id_list, parse_lobby,
+    parse_mastery, parse_queue_state, parse_ready_check, parse_skin_carousel, parse_summoner_id,
+    parse_summoner_name,
 };
 use crate::runes::RuneEngine;
 use crate::state::{
-    now_epoch_ms, AgentMode, AppState, ClientCommand, CommandEnvelope, GamePhase, SkinInfo,
+    default_game_queues, now_epoch_ms, AgentMode, AppState, ClientCommand, CommandEnvelope,
+    GamePhase, SkinInfo,
 };
 use futures_util::{SinkExt, StreamExt};
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
@@ -87,6 +89,7 @@ fn build_lcu_tls_connector() -> Connector {
 }
 
 struct SessionCache {
+    local_summoner_id: i64,
     pickable_ids: Vec<i64>,
     bannable_ids: Vec<i64>,
     available_skins: Vec<SkinInfo>,
@@ -96,6 +99,7 @@ struct SessionCache {
 impl SessionCache {
     fn new() -> Self {
         Self {
+            local_summoner_id: 0,
             pickable_ids: Vec::new(),
             bannable_ids: Vec::new(),
             available_skins: Vec::new(),
@@ -188,6 +192,25 @@ async fn run_connected_session(
     }
 
     let mut cache = SessionCache::new();
+    cache.local_summoner_id = parse_summoner_id(&summoner_val);
+
+    state.available_queues = match rest.get_json("/lol-game-queues/v1/queues").await {
+        Ok(val) => parse_available_queues(&val),
+        Err(_) => default_game_queues(),
+    };
+
+    if let Ok(friends_val) = rest.get_json("/lol-chat/v1/friends").await {
+        state.friends = parse_friends(&friends_val);
+    }
+
+    if let Ok(lobby_val) = rest.get_json("/lol-lobby/v2/lobby").await {
+        state.lobby = parse_lobby(
+            &lobby_val,
+            cache.local_summoner_id,
+            &state.friends,
+            &state.available_queues,
+        );
+    }
 
     if let Ok(phase_val) = rest.get_json("/lol-gameflow/v1/gameflow-phase").await {
         if let Some(phase_str) = phase_val.as_str() {
@@ -217,6 +240,7 @@ async fn run_connected_session(
     info!(summoner = %state.summoner_name, "Subscribed to LCU WAMP event stream");
 
     let mut poll_tick = tokio::time::interval(Duration::from_secs(1));
+    let mut friend_tick = tokio::time::interval(Duration::from_secs(15));
 
     loop {
         tokio::select! {
@@ -251,6 +275,15 @@ async fn run_connected_session(
                             state.server_time_ms = now_epoch_ms();
                             let _ = state_tx.send(state.clone());
                         }
+                    }
+                }
+            }
+            _ = friend_tick.tick() => {
+                if matches!(state.phase, GamePhase::None | GamePhase::Lobby) {
+                    if let Ok(val) = rest.get_json("/lol-chat/v1/friends").await {
+                        state.friends = parse_friends(&val);
+                        state.server_time_ms = now_epoch_ms();
+                        let _ = state_tx.send(state.clone());
                     }
                 }
             }
@@ -327,7 +360,22 @@ async fn apply_phase_change(
                 );
             }
         }
-        GamePhase::Lobby | GamePhase::None | GamePhase::EndOfGame => {
+        GamePhase::Lobby => {
+            state.queue = None;
+            state.ready_check = None;
+            state.champ_select = None;
+            cache.reset_champ_select();
+            if let Ok(val) = rest.get_json("/lol-lobby/v2/lobby").await {
+                state.lobby = parse_lobby(
+                    &val,
+                    cache.local_summoner_id,
+                    &state.friends,
+                    &state.available_queues,
+                );
+            }
+        }
+        GamePhase::None | GamePhase::EndOfGame => {
+            state.lobby = None;
             state.queue = None;
             state.ready_check = None;
             state.champ_select = None;
@@ -367,6 +415,25 @@ async fn handle_wamp_message(
         "/lol-gameflow/v1/gameflow-phase" => {
             if let Some(phase_str) = data.as_str() {
                 apply_phase_change(state, phase_str, rest, skin_cache, cache).await;
+                return true;
+            }
+        }
+        "/lol-lobby/v2/lobby" => {
+            if event_type == "Delete" {
+                state.lobby = None;
+            } else {
+                state.lobby = parse_lobby(
+                    data,
+                    cache.local_summoner_id,
+                    &state.friends,
+                    &state.available_queues,
+                );
+            }
+            return true;
+        }
+        "/lol-chat/v1/friends" => {
+            if let Ok(val) = rest.get_json("/lol-chat/v1/friends").await {
+                state.friends = parse_friends(&val);
                 return true;
             }
         }
@@ -458,6 +525,42 @@ async fn handle_live_command(
     cache: &mut SessionCache,
 ) -> Result<(), String> {
     match cmd {
+        ClientCommand::CreateLobby { queue_id, .. } => {
+            rest.create_lobby(queue_id).await?;
+            if let Ok(val) = rest.get_json("/lol-lobby/v2/lobby").await {
+                state.lobby = parse_lobby(
+                    &val,
+                    cache.local_summoner_id,
+                    &state.friends,
+                    &state.available_queues,
+                );
+            }
+            Ok(())
+        }
+        ClientCommand::LeaveLobby { .. } => {
+            rest.leave_lobby().await?;
+            state.lobby = None;
+            Ok(())
+        }
+        ClientCommand::SetPositions {
+            first_preference,
+            second_preference,
+            ..
+        } => {
+            rest.set_position_preferences(&first_preference, &second_preference)
+                .await
+        }
+        ClientCommand::InviteFriend { summoner_id, .. } => {
+            rest.invite_to_lobby(summoner_id).await
+        }
+        ClientCommand::StartQueue { .. } => rest.start_matchmaking().await,
+        ClientCommand::CancelQueue { .. } => rest.cancel_matchmaking().await,
+        ClientCommand::RefreshFriends { .. } => {
+            if let Ok(val) = rest.get_json("/lol-chat/v1/friends").await {
+                state.friends = parse_friends(&val);
+            }
+            Ok(())
+        }
         ClientCommand::AcceptReadyCheck { .. } => rest.accept_ready_check().await,
         ClientCommand::DeclineReadyCheck { .. } => rest.decline_ready_check().await,
         ClientCommand::HoverChampion { champion_id, .. } => {

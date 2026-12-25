@@ -1,7 +1,8 @@
 use crate::catalog::SkinCatalogCache;
 use crate::state::{
-    now_epoch_ms, AgentMode, AppState, ChampAction, ChampSelectState, ChampSelectTimer,
-    ClientCommand, CommandEnvelope, GamePhase, MasteryEntry, QueueState, ReadyCheckState, SkinInfo,
+    default_game_queues, now_epoch_ms, AgentMode, AppState, ChampAction, ChampSelectState,
+    ChampSelectTimer, ClientCommand, CommandEnvelope, FriendInfo, GamePhase, GameQueueInfo,
+    LobbyInvitation, LobbyMember, LobbyState, MasteryEntry, QueueState, ReadyCheckState, SkinInfo,
     TeamSlot,
 };
 use std::time::Duration;
@@ -10,6 +11,7 @@ use tracing::info;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MockStage {
+    None,
     Lobby,
     Matchmaking,
     ReadyCheck { accepted_at: Option<u64>, declined_at: Option<u64> },
@@ -19,11 +21,23 @@ enum MockStage {
     InProgress,
 }
 
+struct PendingMockInvite {
+    summoner_id: i64,
+    invited_at_ms: u64,
+}
+
 struct MockSim {
     stage: MockStage,
     stage_started_ms: u64,
     lcu_connected: bool,
     ddragon_version: String,
+    queues: Vec<GameQueueInfo>,
+    friends: Vec<FriendInfo>,
+    active_queue_id: i64,
+    first_position: String,
+    second_position: String,
+    party_member_ids: Vec<i64>,
+    pending_invites: Vec<PendingMockInvite>,
     local_ban_hover: i64,
     local_ban_locked: Option<i64>,
     local_pick_hover: i64,
@@ -39,16 +53,23 @@ struct MockSim {
 impl MockSim {
     fn new(ddragon_version: String, all_champion_ids: Vec<i64>) -> Self {
         Self {
-            stage: MockStage::Matchmaking,
+            stage: MockStage::Lobby,
             stage_started_ms: now_epoch_ms(),
             lcu_connected: true,
             ddragon_version,
+            queues: default_game_queues(),
+            friends: mock_friends(),
+            active_queue_id: 420,
+            first_position: "MIDDLE".into(),
+            second_position: "TOP".into(),
+            party_member_ids: Vec::new(),
+            pending_invites: Vec::new(),
             local_ban_hover: 0,
             local_ban_locked: None,
             local_pick_hover: 0,
             local_pick_locked: None,
-            spell1_id: 4,  // Flash on D
-            spell2_id: 14, // Ignite on F
+            spell1_id: 4,
+            spell2_id: 14,
             selected_skin_id: 0,
             available_skins: Vec::new(),
             applied_rune_page_name: None,
@@ -68,7 +89,6 @@ impl MockSim {
             return;
         }
         let mut skins = skin_cache.get_skins_for_champion(champ_id).await;
-        // Mark first 5 skins as owned in mock mode so both owned and locked states can be previewed
         for (idx, s) in skins.iter_mut().enumerate() {
             s.owned = idx < 5;
         }
@@ -82,7 +102,7 @@ impl MockSim {
         self.stage = stage;
         self.stage_started_ms = now_epoch_ms();
         match stage {
-            MockStage::Lobby | MockStage::Matchmaking => {
+            MockStage::None | MockStage::Lobby | MockStage::Matchmaking => {
                 self.local_ban_hover = 0;
                 self.local_ban_locked = None;
                 self.local_pick_hover = 0;
@@ -102,7 +122,7 @@ impl MockSim {
             }
             MockStage::ChampSelectPick => {
                 if self.local_ban_locked.is_none() {
-                    self.local_ban_locked = Some(238); // Zed
+                    self.local_ban_locked = Some(238);
                 }
                 self.local_pick_hover = 0;
                 self.local_pick_locked = None;
@@ -115,7 +135,7 @@ impl MockSim {
                     self.local_ban_locked = Some(238);
                 }
                 if self.local_pick_locked.is_none() {
-                    self.local_pick_locked = Some(103); // Ahri
+                    self.local_pick_locked = Some(103);
                 }
             }
             _ => {}
@@ -128,9 +148,26 @@ impl MockSim {
         }
         let now = now_epoch_ms();
         let elapsed_ms = now.saturating_sub(self.stage_started_ms);
+        let mut changed = false;
+
+        // Auto-accept pending friend invites after 1.5s in mock mode for a realistic feel
+        if self.stage == MockStage::Lobby && !self.pending_invites.is_empty() {
+            let mut still_pending = Vec::new();
+            for inv in self.pending_invites.drain(..) {
+                if now.saturating_sub(inv.invited_at_ms) >= 1_500 {
+                    if !self.party_member_ids.contains(&inv.summoner_id) {
+                        self.party_member_ids.push(inv.summoner_id);
+                    }
+                    changed = true;
+                } else {
+                    still_pending.push(inv);
+                }
+            }
+            self.pending_invites = still_pending;
+        }
 
         match self.stage {
-            MockStage::Lobby => false,
+            MockStage::None | MockStage::Lobby => changed,
             MockStage::Matchmaking => {
                 if elapsed_ms >= 6_000 {
                     self.set_stage(MockStage::ReadyCheck {
@@ -168,7 +205,7 @@ impl MockSim {
                     self.set_stage(MockStage::ChampSelectPick);
                     return true;
                 }
-                false
+                changed
             }
             MockStage::ChampSelectPick => {
                 if elapsed_ms >= 30_000 {
@@ -177,16 +214,16 @@ impl MockSim {
                     self.set_stage(MockStage::ChampSelectFinalize);
                     return true;
                 }
-                false
+                changed
             }
             MockStage::ChampSelectFinalize => {
                 if elapsed_ms >= 45_000 {
                     self.set_stage(MockStage::InProgress);
                     return true;
                 }
-                false
+                changed
             }
-            MockStage::InProgress => false,
+            MockStage::InProgress => changed,
         }
     }
 
@@ -196,6 +233,72 @@ impl MockSim {
         skin_cache: &SkinCatalogCache,
     ) -> Result<(), String> {
         match cmd {
+            ClientCommand::CreateLobby { queue_id, .. } => {
+                self.active_queue_id = queue_id;
+                let max_party = self
+                    .queues
+                    .iter()
+                    .find(|q| q.id == queue_id)
+                    .map(|q| q.max_party_size as usize)
+                    .unwrap_or(5);
+                if self.party_member_ids.len() + 1 > max_party {
+                    self.party_member_ids.truncate(max_party.saturating_sub(1));
+                }
+                self.set_stage(MockStage::Lobby);
+                Ok(())
+            }
+            ClientCommand::LeaveLobby { .. } => {
+                self.party_member_ids.clear();
+                self.pending_invites.clear();
+                self.set_stage(MockStage::None);
+                Ok(())
+            }
+            ClientCommand::SetPositions {
+                first_preference,
+                second_preference,
+                ..
+            } => {
+                self.first_position = first_preference;
+                self.second_position = second_preference;
+                Ok(())
+            }
+            ClientCommand::InviteFriend { summoner_id, .. } => {
+                if self.stage == MockStage::None {
+                    self.set_stage(MockStage::Lobby);
+                }
+                let max_party = self
+                    .queues
+                    .iter()
+                    .find(|q| q.id == self.active_queue_id)
+                    .map(|q| q.max_party_size as usize)
+                    .unwrap_or(5);
+                if self.party_member_ids.len() + self.pending_invites.len() + 1 >= max_party {
+                    return Err(format!("Lobby is full (max {max_party} players)"));
+                }
+                if !self.party_member_ids.contains(&summoner_id)
+                    && !self
+                        .pending_invites
+                        .iter()
+                        .any(|i| i.summoner_id == summoner_id)
+                {
+                    self.pending_invites.push(PendingMockInvite {
+                        summoner_id,
+                        invited_at_ms: now_epoch_ms(),
+                    });
+                }
+                Ok(())
+            }
+            ClientCommand::StartQueue { .. } => {
+                self.set_stage(MockStage::Matchmaking);
+                Ok(())
+            }
+            ClientCommand::CancelQueue { .. } => {
+                if self.stage == MockStage::Matchmaking {
+                    self.set_stage(MockStage::Lobby);
+                }
+                Ok(())
+            }
+            ClientCommand::RefreshFriends { .. } => Ok(()),
             ClientCommand::AcceptReadyCheck { .. } => {
                 if let MockStage::ReadyCheck {
                     accepted_at: None,
@@ -317,6 +420,7 @@ impl MockSim {
                     "advance_phase" => {
                         self.lcu_connected = true;
                         let next = match self.stage {
+                            MockStage::None => MockStage::Lobby,
                             MockStage::Lobby => MockStage::Matchmaking,
                             MockStage::Matchmaking => MockStage::ReadyCheck {
                                 accepted_at: None,
@@ -341,74 +445,102 @@ impl MockSim {
         }
     }
 
+    fn build_lobby(&self) -> Option<LobbyState> {
+        if self.stage == MockStage::None {
+            return None;
+        }
+        let q = self
+            .queues
+            .iter()
+            .find(|q| q.id == self.active_queue_id)
+            .cloned()
+            .unwrap_or_else(|| self.queues[0].clone());
+
+        let mut members = vec![LobbyMember {
+            summoner_id: 1,
+            puuid: "mock-local".into(),
+            summoner_name: "LockInPlayer#EUW".into(),
+            is_leader: true,
+            is_local: true,
+            ready: true,
+            first_position: self.first_position.clone(),
+            second_position: self.second_position.clone(),
+        }];
+
+        for &sid in &self.party_member_ids {
+            if let Some(f) = self.friends.iter().find(|x| x.summoner_id == sid) {
+                members.push(LobbyMember {
+                    summoner_id: f.summoner_id,
+                    puuid: f.puuid.clone(),
+                    summoner_name: f.name.clone(),
+                    is_leader: false,
+                    is_local: false,
+                    ready: true,
+                    first_position: "JUNGLE".into(),
+                    second_position: "FILL".into(),
+                });
+            }
+        }
+
+        let invitations = self
+            .pending_invites
+            .iter()
+            .map(|inv| {
+                let name = self
+                    .friends
+                    .iter()
+                    .find(|f| f.summoner_id == inv.summoner_id)
+                    .map(|f| f.name.clone())
+                    .unwrap_or_else(|| format!("Friend #{}", inv.summoner_id));
+                LobbyInvitation {
+                    invitation_id: format!("mock-inv-{}", inv.summoner_id),
+                    to_summoner_id: inv.summoner_id,
+                    to_summoner_name: name,
+                    state: "Pending".into(),
+                }
+            })
+            .collect();
+
+        Some(LobbyState {
+            queue_id: q.id,
+            queue_name: q.name,
+            can_start_activity: true,
+            is_leader: true,
+            has_role_select: q.has_role_select,
+            max_party_size: q.max_party_size,
+            members,
+            invitations,
+        })
+    }
+
     fn build_state(&self) -> AppState {
         let now = now_epoch_ms();
         let elapsed_ms = now.saturating_sub(self.stage_started_ms);
 
         let top_mastery = vec![
-            MasteryEntry {
-                champion_id: 103, // Ahri
-                champion_level: 28,
-                champion_points: 342_500,
-            },
-            MasteryEntry {
-                champion_id: 157, // Yasuo
-                champion_level: 21,
-                champion_points: 218_900,
-            },
-            MasteryEntry {
-                champion_id: 134, // Syndra
-                champion_level: 17,
-                champion_points: 164_200,
-            },
-            MasteryEntry {
-                champion_id: 61, // Orianna
-                champion_level: 15,
-                champion_points: 131_800,
-            },
-            MasteryEntry {
-                champion_id: 517, // Sylas
-                champion_level: 13,
-                champion_points: 109_400,
-            },
-            MasteryEntry {
-                champion_id: 238, // Zed
-                champion_level: 11,
-                champion_points: 94_100,
-            },
-            MasteryEntry {
-                champion_id: 112, // Viktor
-                champion_level: 10,
-                champion_points: 81_300,
-            },
-            MasteryEntry {
-                champion_id: 99, // Lux
-                champion_level: 9,
-                champion_points: 67_000,
-            },
+            MasteryEntry { champion_id: 103, champion_level: 28, champion_points: 342_500 },
+            MasteryEntry { champion_id: 157, champion_level: 21, champion_points: 218_900 },
+            MasteryEntry { champion_id: 134, champion_level: 17, champion_points: 164_200 },
+            MasteryEntry { champion_id: 61, champion_level: 15, champion_points: 131_800 },
+            MasteryEntry { champion_id: 517, champion_level: 13, champion_points: 109_400 },
+            MasteryEntry { champion_id: 238, champion_level: 11, champion_points: 94_100 },
+            MasteryEntry { champion_id: 112, champion_level: 10, champion_points: 81_300 },
+            MasteryEntry { champion_id: 99, champion_level: 9, champion_points: 67_000 },
         ];
 
         if !self.lcu_connected {
-            return AppState {
-                mode: AgentMode::Mock,
-                lcu_connected: false,
-                summoner_name: String::new(),
-                ddragon_version: self.ddragon_version.clone(),
-                phase: GamePhase::None,
-                queue: None,
-                ready_check: None,
-                champ_select: None,
-                top_mastery: Vec::new(),
-                server_time_ms: now,
-            };
+            return AppState::initial(AgentMode::Mock, self.ddragon_version.clone());
         }
 
+        let lobby = self.build_lobby();
+
         let (phase, queue, ready_check, champ_select) = match self.stage {
+            MockStage::None => (GamePhase::None, None, None, None),
             MockStage::Lobby => (GamePhase::Lobby, None, None, None),
             MockStage::Matchmaking => (
                 GamePhase::Matchmaking,
                 Some(QueueState {
-                    time_in_queue: 14.0 + (elapsed_ms as f64 / 1000.0),
+                    time_in_queue: 3.0 + (elapsed_ms as f64 / 1000.0),
                     estimated_queue_time: 75.0,
                     is_searching: true,
                 }),
@@ -461,6 +593,9 @@ impl MockSim {
             summoner_name: "LockInPlayer#EUW".to_string(),
             ddragon_version: self.ddragon_version.clone(),
             phase,
+            lobby,
+            available_queues: self.queues.clone(),
+            friends: self.friends.clone(),
             queue,
             ready_check,
             champ_select,
@@ -483,13 +618,13 @@ impl MockSim {
             self.stage == MockStage::ChampSelectFinalize || self.stage == MockStage::InProgress;
 
         let local_ban = self.local_ban_locked.unwrap_or(0);
-        let mut my_bans = vec![122, 141]; // Darius, Kayn
+        let mut my_bans = vec![122, 141];
         if local_ban > 0 {
             my_bans.push(local_ban);
         }
         if !is_ban {
-            my_bans.push(51); // Caitlyn
-            my_bans.push(412); // Thresh
+            my_bans.push(51);
+            my_bans.push(412);
         }
         let their_bans = if is_ban {
             vec![157, 7, 64]
@@ -498,6 +633,13 @@ impl MockSim {
         };
 
         let local_champ = self.local_pick_locked.unwrap_or(self.local_pick_hover);
+        let assigned_pos = match self.first_position.as_str() {
+            "TOP" => "top",
+            "JUNGLE" => "jungle",
+            "BOTTOM" => "bottom",
+            "UTILITY" => "utility",
+            _ => "middle",
+        };
 
         let my_team = vec![
             TeamSlot {
@@ -532,7 +674,7 @@ impl MockSim {
                 cell_id: 2,
                 champion_id: if is_ban { 0 } else { local_champ },
                 champion_pick_intent: if is_ban { 103 } else { 0 },
-                assigned_position: "middle".into(),
+                assigned_position: assigned_pos.into(),
                 spell1_id: self.spell1_id,
                 spell2_id: self.spell2_id,
                 selected_skin_id: self.selected_skin_id,
@@ -691,7 +833,7 @@ impl MockSim {
                 internal_now_in_epoch_ms: now,
             },
             local_player_cell_id: 2,
-            assigned_position: "middle".into(),
+            assigned_position: assigned_pos.into(),
             my_team,
             their_team,
             my_bans,
@@ -707,6 +849,60 @@ impl MockSim {
     }
 }
 
+fn mock_friends() -> Vec<FriendInfo> {
+    vec![
+        FriendInfo {
+            summoner_id: 1001,
+            puuid: "mock-f1".into(),
+            name: "JungleDiff#EUW".into(),
+            availability: "chat".into(),
+            status_text: "Online".into(),
+        },
+        FriendInfo {
+            summoner_id: 1002,
+            puuid: "mock-f2".into(),
+            name: "KiteMaster#EUNE".into(),
+            availability: "chat".into(),
+            status_text: "Online".into(),
+        },
+        FriendInfo {
+            summoner_id: 1003,
+            puuid: "mock-f3".into(),
+            name: "SupportMain#EUW".into(),
+            availability: "chat".into(),
+            status_text: "Online".into(),
+        },
+        FriendInfo {
+            summoner_id: 1004,
+            puuid: "mock-f4".into(),
+            name: "FlashOnD#PL".into(),
+            availability: "chat".into(),
+            status_text: "Online".into(),
+        },
+        FriendInfo {
+            summoner_id: 1005,
+            puuid: "mock-f5".into(),
+            name: "AFKInBase#EUW".into(),
+            availability: "away".into(),
+            status_text: "Away".into(),
+        },
+        FriendInfo {
+            summoner_id: 1006,
+            puuid: "mock-f6".into(),
+            name: "RivenOneTrick#EUW".into(),
+            availability: "dnd".into(),
+            status_text: "In Game".into(),
+        },
+        FriendInfo {
+            summoner_id: 1007,
+            puuid: "mock-f7".into(),
+            name: "AramEnjoyer#PL".into(),
+            availability: "offline".into(),
+            status_text: "Offline".into(),
+        },
+    ]
+}
+
 pub async fn run_mock_driver(
     ddragon_version: String,
     all_champion_ids: Vec<i64>,
@@ -714,7 +910,7 @@ pub async fn run_mock_driver(
     state_tx: watch::Sender<AppState>,
     mut cmd_rx: mpsc::Receiver<CommandEnvelope>,
 ) {
-    info!("Starting Mock LCU simulator (starts in Matchmaking -> ReadyCheck in 6s)");
+    info!("Starting Mock LCU simulator (Lobby + Friends + Queue + ChampSelect)");
     let mut sim = MockSim::new(ddragon_version, all_champion_ids);
     let _ = state_tx.send(sim.build_state());
 

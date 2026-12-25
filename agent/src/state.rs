@@ -45,6 +45,62 @@ impl GamePhase {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct GameQueueInfo {
+    pub id: i64,
+    pub name: String,
+    pub short_name: String,
+    pub map_name: String,
+    pub has_role_select: bool,
+    pub max_party_size: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LobbyMember {
+    pub summoner_id: i64,
+    pub puuid: String,
+    pub summoner_name: String,
+    pub is_leader: bool,
+    pub is_local: bool,
+    pub ready: bool,
+    pub first_position: String,
+    pub second_position: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LobbyInvitation {
+    pub invitation_id: String,
+    pub to_summoner_id: i64,
+    pub to_summoner_name: String,
+    pub state: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LobbyState {
+    pub queue_id: i64,
+    pub queue_name: String,
+    pub can_start_activity: bool,
+    pub is_leader: bool,
+    pub has_role_select: bool,
+    pub max_party_size: i32,
+    pub members: Vec<LobbyMember>,
+    pub invitations: Vec<LobbyInvitation>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FriendInfo {
+    pub summoner_id: i64,
+    pub puuid: String,
+    pub name: String,
+    pub availability: String,
+    pub status_text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct QueueState {
     pub time_in_queue: f64,
     pub estimated_queue_time: f64,
@@ -148,6 +204,9 @@ pub struct AppState {
     pub summoner_name: String,
     pub ddragon_version: String,
     pub phase: GamePhase,
+    pub lobby: Option<LobbyState>,
+    pub available_queues: Vec<GameQueueInfo>,
+    pub friends: Vec<FriendInfo>,
     pub queue: Option<QueueState>,
     pub ready_check: Option<ReadyCheckState>,
     pub champ_select: Option<ChampSelectState>,
@@ -163,6 +222,9 @@ impl AppState {
             summoner_name: String::new(),
             ddragon_version,
             phase: GamePhase::None,
+            lobby: None,
+            available_queues: Vec::new(),
+            friends: Vec::new(),
             queue: None,
             ready_check: None,
             champ_select: None,
@@ -170,6 +232,59 @@ impl AppState {
             server_time_ms: now_epoch_ms(),
         }
     }
+}
+
+pub fn default_game_queues() -> Vec<GameQueueInfo> {
+    vec![
+        GameQueueInfo {
+            id: 420,
+            name: "Ranked Solo/Duo".into(),
+            short_name: "Solo/Duo".into(),
+            map_name: "Summoner's Rift".into(),
+            has_role_select: true,
+            max_party_size: 2,
+        },
+        GameQueueInfo {
+            id: 440,
+            name: "Ranked Flex".into(),
+            short_name: "Flex 5v5".into(),
+            map_name: "Summoner's Rift".into(),
+            has_role_select: true,
+            max_party_size: 5,
+        },
+        GameQueueInfo {
+            id: 400,
+            name: "Normal Draft".into(),
+            short_name: "Draft".into(),
+            map_name: "Summoner's Rift".into(),
+            has_role_select: true,
+            max_party_size: 5,
+        },
+        GameQueueInfo {
+            id: 480,
+            name: "Swiftplay".into(),
+            short_name: "Swiftplay".into(),
+            map_name: "Summoner's Rift".into(),
+            has_role_select: false,
+            max_party_size: 5,
+        },
+        GameQueueInfo {
+            id: 450,
+            name: "ARAM".into(),
+            short_name: "ARAM".into(),
+            map_name: "Howling Abyss".into(),
+            has_role_select: false,
+            max_party_size: 5,
+        },
+        GameQueueInfo {
+            id: 1700,
+            name: "Arena".into(),
+            short_name: "Arena".into(),
+            map_name: "Rings of Wrath".into(),
+            has_role_select: false,
+            max_party_size: 2,
+        },
+    ]
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -278,6 +393,42 @@ pub enum ServerMessage {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ClientCommand {
+    CreateLobby {
+        #[serde(rename = "queueId")]
+        queue_id: i64,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    LeaveLobby {
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    SetPositions {
+        #[serde(rename = "firstPreference")]
+        first_preference: String,
+        #[serde(rename = "secondPreference")]
+        second_preference: String,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    InviteFriend {
+        #[serde(rename = "summonerId")]
+        summoner_id: i64,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    StartQueue {
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    CancelQueue {
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    RefreshFriends {
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
     AcceptReadyCheck {
         #[serde(rename = "requestId")]
         request_id: Option<String>,
@@ -334,7 +485,14 @@ pub enum ClientCommand {
 impl ClientCommand {
     pub fn request_id(&self) -> Option<String> {
         match self {
-            Self::AcceptReadyCheck { request_id }
+            Self::CreateLobby { request_id, .. }
+            | Self::LeaveLobby { request_id }
+            | Self::SetPositions { request_id, .. }
+            | Self::InviteFriend { request_id, .. }
+            | Self::StartQueue { request_id }
+            | Self::CancelQueue { request_id }
+            | Self::RefreshFriends { request_id }
+            | Self::AcceptReadyCheck { request_id }
             | Self::DeclineReadyCheck { request_id }
             | Self::HoverChampion { request_id, .. }
             | Self::LockChampion { request_id, .. }
