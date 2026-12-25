@@ -1,170 +1,161 @@
 <p align="center">
-  <img src="./assets/hero.jpg" alt="LockIn — League of Legends Mobile Companion" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/hero-dark.png">
+    <img src="./assets/hero-light.png" alt="LockIn — League of Legends lobby, in your pocket" width="100%">
+  </picture>
 </p>
 
 <p align="center">
-  <strong>League of Legends lobby, in your pocket.</strong>
-  &nbsp;&middot;&nbsp;
-  <strong><a href="https://xkrysti4n.github.io/LockIn/">xkrysti4n.github.io/LockIn</a></strong>
+  A native Rust companion &amp; mobile PWA for <b>League of Legends</b>, on <b>Windows · Android · iOS</b> (<a href="#install">install</a> · <a href="#faq">FAQ</a>).
 </p>
 
 <p align="center">
-  <a href="https://github.com/xKrysti4n/LockIn/releases"><img src="https://img.shields.io/github/v/release/xKrysti4n/LockIn?style=flat&colorA=222222&colorB=c8aa6e&label=release" alt="Release" /></a>
-  <a href="https://github.com/xKrysti4n/LockIn/actions/workflows/release.yml"><img src="https://img.shields.io/github/actions/workflow/status/xKrysti4n/LockIn/release.yml?style=flat&colorA=222222&colorB=3FB950&label=windows%20build" alt="Windows Build" /></a>
-  <a href="https://xkrysti4n.github.io/LockIn/"><img src="https://img.shields.io/badge/PWA-live-0ac8b9?style=flat&colorA=222222" alt="Live PWA" /></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/github/license/xKrysti4n/LockIn?style=flat&colorA=222222&colorB=58A6FF" alt="License" /></a>
-  <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Rust-DEA584?style=flat&colorA=222222&logo=rust&logoColor=white" alt="Rust" /></a>
-  <a href="https://svelte.dev"><img src="https://img.shields.io/badge/Svelte%205-FF3E00?style=flat&colorA=222222&logo=svelte&logoColor=white" alt="Svelte 5" /></a>
-  <a href="https://tailwindcss.com"><img src="https://img.shields.io/badge/Tailwind%20v4-38BDF8?style=flat&colorA=222222&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" /></a>
+  <a href="https://github.com/xKrysti4n/LockIn/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/xKrysti4n/LockIn?style=flat-square&color=2e2e2e&labelColor=161616"></a>
+  <a href="https://github.com/xKrysti4n/LockIn/actions/workflows/release.yml"><img alt="Windows Build" src="https://img.shields.io/github/actions/workflow/status/xKrysti4n/LockIn/release.yml?style=flat-square&label=windows%20x64&color=239f50&labelColor=161616"></a>
+  <a href="https://xkrysti4n.github.io/LockIn/"><img alt="Android & iOS PWA" src="https://img.shields.io/badge/Android%20%26%20iOS-PWA-2e2e2e?style=flat-square&labelColor=161616"></a>
+  <a href="https://www.rust-lang.org"><img alt="Rust" src="https://img.shields.io/badge/Rust-~6%20MB%20exe-2e2e2e?style=flat-square&logo=rust&logoColor=white&labelColor=161616"></a>
+  <a href="https://svelte.dev"><img alt="Svelte 5" src="https://img.shields.io/badge/Svelte%205-PWA-2e2e2e?style=flat-square&logo=svelte&logoColor=white&labelColor=161616"></a>
+  <a href="./LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/xKrysti4n/LockIn?style=flat-square&color=2e2e2e&labelColor=161616"></a>
 </p>
 
-<br />
+<p align="center">
+  <a href="https://github.com/xKrysti4n/LockIn/releases/latest"><img alt="Download from GitHub Releases" src="https://img.shields.io/badge/GitHub%20Releases-Download-161616?style=for-the-badge&logo=github&logoColor=white&labelColor=2e2e2e"></a>&emsp;<a href="https://xkrysti4n.github.io/LockIn/"><img alt="Open Live PWA" src="https://img.shields.io/badge/Live%20PWA-xkrysti4n.github.io-161616?style=for-the-badge&labelColor=2e2e2e"></a>&emsp;<a href="https://github.com/xKrysti4n/LockIn/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/xKrysti4n/LockIn?style=for-the-badge&logo=github&label=Star&color=161616&labelColor=2e2e2e"></a>
+</p>
 
-Create a lobby, pick your game mode &amp; roles, invite friends, accept incoming invites, chat with friends, and start queue right from your phone. Accept **Ready Check**, ban, hover, lock in, swap **Summoner Spells**, import **1-tap U.GG meta runes**, and equip your **skin** — all one-handed from a fast Android & iOS PWA.
+<p align="center">
+  <sub>~6 MB single Windows .exe · &lt;15 MB RAM · Zero Electron / Overwolf · 100% Vanguard-safe official LCU API · Dark &amp; Light Monochrome.</sub>
+</p>
 
-**~5 MB** single `.exe` &middot; **&lt;15 MB** RAM &middot; **~52 KB** gzipped PWA &middot; **0** Electron / Overwolf &middot; **100%** Vanguard-safe LCU API.
+<br>
 
-> [!NOTE]
-> **Vanguard-safe by design:** LockIn talks exclusively to Riot's official local League Client API (**LCU** on `127.0.0.1`). It never reads or touches game memory.
+<h3 align="center">Remote Lobby, Invites &amp; Friend Chat</h3>
 
----
+<p align="center">
+  Create or switch lobbies (<b>Solo/Duo, Flex, Draft, Swiftplay, ARAM, Arena</b>), pick primary &amp; secondary lanes with one tap, invite online friends, accept incoming party invites, and message friends in 1:1 League chat — all before sitting down at your PC.
+</p>
 
-## Live Walkthrough
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/f-lobby-dark.png">
+    <img src="./assets/f-lobby-light.png" width="100%" alt="LockIn mobile screens: Dark Lobby with lane icons, 1:1 Friend Chat, and Light Monochrome theme">
+  </picture>
+</p>
 
-<table>
-  <tr>
-    <td width="340" align="center" valign="middle">
-      <img src="./assets/demo.gif" alt="LockIn mobile walkthrough — Queue to Ready Check, Ban, Pick, 1-Tap Meta Runes & Skins" width="310" />
-    </td>
-    <td valign="top">
-      <h3>The "Step Away From PC" Flow</h3>
-      <ol>
-        <li><strong>Remote Lobby, Friends &amp; Chat</strong> — Choose game mode (<em>Ranked Solo/Duo, Flex, Draft, Swiftplay, ARAM, Arena</em>), set roles, invite online friends, accept/decline incoming lobby invites, message friends in 1:1 League chat, and start or cancel queue from your phone.</li>
-        <li><strong>Ready Check Alert</strong> — Synthesized chime, vibration, and locked-screen Web Push with giant thumb-zone <strong>Accept / Decline</strong>.</li>
-        <li><strong>One-Handed Champ Select</strong> — Pinned <strong>Top Mastery</strong> quick-bar, instant search &amp; class filters, live ally/enemy draft drawer, hover, ban &amp; lock-in.</li>
-        <li><strong>1-Tap Meta Runes</strong> — Live patch builds from <strong>U.GG</strong> &amp; <strong>Riot LCU</strong> (<em>Most Popular</em> / <em>Highest Winrate</em>) imported directly as <code>LockIn: &lt;Champ&gt;</code>.</li>
-        <li><strong>Skins &amp; Flash D/F</strong> — Swipeable HD splash-art carousel of owned skins + Summoner Spells with remembered <strong>Flash <code>D</code> / <code>F</code></strong> key preference.</li>
-      </ol>
-      <br />
-      <blockquote>
-        Try the entire flow right now without opening League using <code>lockin --mock</code>.
-      </blockquote>
-    </td>
-  </tr>
-</table>
+<br>
 
----
+<h3 align="center">Ready Check, ARAM Bench &amp; 1-Tap Meta Runes</h3>
 
-## Screenshots
+<p align="center">
+  Walk away while in queue — locked-screen <b>Web Push</b> wakes your phone the instant Ready Check pops.<br>
+  Ban, hover, lock in, reroll or swap champions on the <b>ARAM Bench</b>, swap with teammates, import live <b>U.GG &amp; Riot LCU</b> meta runes in one tap, equip owned skins, and keep <b>Flash D / F</b> remembered.
+</p>
 
-<table>
-  <tr>
-    <td align="center" width="25%">
-      <img src="./assets/screen-readycheck.png" alt="Ready Check screen" width="210" />
-      <br /><sub><strong>Ready Check</strong><br />Countdown ring + thumb CTA</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="./assets/screen-champselect.png" alt="Champ Select screen" width="210" />
-      <br /><sub><strong>Champ Select</strong><br />Top Mastery + search + lock-in</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="./assets/screen-finalization.png" alt="Meta Runes 1-tap import screen" width="210" />
-      <br /><sub><strong>1-Tap Meta Runes</strong><br />Live U.GG + Riot builds</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="./assets/screen-skins.png" alt="Skins carousel and Summoner Spells screen" width="210" />
-      <br /><sub><strong>Skins &amp; Spells</strong><br />HD carousel + Flash D/F</sub>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/f-aram-dark.png">
+    <img src="./assets/f-aram-light.png" width="100%" alt="LockIn Ready Check, ARAM Bench with Reroll and U.GG Meta Runes, and Ranked Draft">
+  </picture>
+</p>
+
+<br>
+
+<h3 align="center">Silent Windows System Tray &amp; 1-Click Self-Updates</h3>
+
+<p align="center">
+  No terminal window left open. LockIn runs quietly in the Windows System Tray with a native WebView2 flyout, live LCU &amp; tunnel telemetry, instant QR pairing, and a built-in <b>SHA-256 verified 1-click updater</b>.
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/f-tray-dark.png">
+    <img src="./assets/f-tray-light.png" width="100%" alt="LockIn Windows System Tray panel in Dark and Light monochrome">
+  </picture>
+</p>
+
+<br>
 
 ---
 
-## Install
+<a id="install"></a>
 
-**Windows (PowerShell — Recommended)**
+## Install in 10 Seconds
+
+**Windows (PowerShell — no Administrator required)**
 
 ```powershell
 irm https://raw.githubusercontent.com/xKrysti4n/LockIn/main/install.ps1 | iex
 ```
 
-The installer downloads the prebuilt single-file binary from [GitHub Releases](https://github.com/xKrysti4n/LockIn/releases), verifies its **SHA-256** checksum, installs to `%LOCALAPPDATA%\LockIn` (no Administrator privileges required), registers the `lockin` CLI command, creates a **Start Menu** shortcut, and adds a clean **Windows Installed Apps** entry.
+Downloads the latest single-file binary from [GitHub Releases](https://github.com/xKrysti4n/LockIn/releases), verifies its **SHA-256** checksum, installs to `%LOCALAPPDATA%\LockIn`, registers the `lockin` CLI command, and adds Start Menu &amp; Windows Installed Apps entries.
 
-### Pair Your Phone (30 seconds)
+### Pair Your Phone
 
-1. Run `lockin` in PowerShell *(or launch **LockIn** from the Windows Start Menu)*.
-2. Scan the **QR code** printed in the terminal — or left-click the **LockIn** icon in the Windows System Tray.
-3. **Install as a real app (one-time):**
-   - **Android (Chrome / Edge):** tap **Install** on the in-app banner (or the **PWA** button in the top bar).
+1. Launch **LockIn** from the Start Menu *(or run `lockin` in PowerShell — try `lockin --mock` without opening League)*.
+2. Left-click the **LockIn** icon in the Windows System Tray and scan the **QR code**.
+3. **Install as a native app (one-time):**
+   - **Android (Chrome / Edge):** tap **App** in the top bar (or the install card).
    - **iPhone (Safari):** tap **Share &rarr; Add to Home Screen**, then open **LockIn** from your Home Screen.
-4. Enable **Locked-Screen Push** inside the app to get native notifications even when your phone is locked.
+4. Enable **Locked-Screen Push** inside the app to get native Ready Check, Lobby Invite, and Chat alerts even when your phone is locked.
 
 > [!TIP]
-> **Zero HTTPS or Firewall setup:** `lockin` automatically starts a free, zero-account **Cloudflare Quick Tunnel** (`--tunnel`) paired with the permanent HTTPS PWA at [xkrysti4n.github.io/LockIn](https://xkrysti4n.github.io/LockIn/) — so it works over Wi-Fi **and** 5G/LTE out of the box.
+> **Zero Firewall or HTTPS setup:** `lockin` automatically starts a free, zero-account **Cloudflare Quick Tunnel** paired with the permanent HTTPS PWA at [xkrysti4n.github.io/LockIn](https://xkrysti4n.github.io/LockIn/) — works over Wi-Fi **and** 5G/LTE out of the box.
 
 ### Update &amp; Uninstall
 
-```powershell
-# Update to latest GitHub Release
-lockin update
-
-# Uninstall cleanly (or use Windows Settings -> Installed Apps -> LockIn)
-lockin uninstall
-```
-
-Or uninstall remotely in one line:
+Click **Update Now** inside the Windows System Tray panel (or **Sprawdź aktualizacje** in the right-click menu). You can also use PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/xKrysti4n/LockIn/main/uninstall.ps1 | iex
+lockin update       # Update to latest release (SHA-256 verified)
+lockin uninstall    # Remove binary, shortcuts, autostart & config
 ```
 
 ---
 
-## How It Works
+<details>
+<summary><b>How It Works &amp; Architecture</b></summary>
+<br>
 
 ```text
 League Client (LCU · 127.0.0.1)
         │  Local HTTPS + WAMP WebSocket (auto-detects lockfile & LeagueClientUx.exe)
         ▼
-LockIn PC Agent (Rust · Axum · ~5 MB single binary · System Tray)
+LockIn PC Agent (Rust · Axum · ~6 MB single .exe · WebView2 System Tray)
         │  Auto Cloudflare Quick Tunnel (HTTPS / WSS)  ─or─  Local LAN / Tailscale Serve
         ▼
 Mobile PWA (Svelte 5 + Tailwind v4 · GitHub Pages HTTPS)
         └─ Android & iOS Home Screen App + Pure-Rust RFC 8291/8292 Web Push (VAPID)
 ```
 
----
+</details>
 
-## CLI Reference
+<details>
+<summary><b>CLI Reference &amp; Flags</b></summary>
+<br>
 
 | Command | Description |
 | --- | --- |
 | `lockin` | Start live LCU bridge + auto-HTTPS Quick Tunnel + Windows System Tray |
-| `lockin --mock` | Full interactive draft simulator (`Queue → Ready Check → Ban → Pick → Finalize`) |
+| `lockin --mock` | Full interactive simulator (`Lobby → Queue → Ready Check → Draft / ARAM → Chat`) |
 | `lockin local` | Local LAN-only mode without tunnel |
 | `lockin update` | Download and verify the latest release binary |
-| `lockin uninstall` | Remove binary, Start Menu shortcut, autostart, PATH & config |
-
-<details>
-<summary>All <code>lockin-agent.exe</code> flags</summary>
+| `lockin uninstall` | Remove binary, Start Menu shortcut, autostart, PATH &amp; config |
 
 | Flag | Description |
 | --- | --- |
-| `--tunnel` | Start a free Cloudflare Quick Tunnel (auto-downloads official `cloudflared.exe` on first run). |
-| `--pwa-url <URL>` | Permanent hosted PWA URL (persisted in `%APPDATA%\LockIn\config.json`). |
-| `--mock` | Run the simulated match flow without League of Legends open. |
-| `--port <PORT>` | HTTP/WebSocket bind port (default: `8742`). |
-| `--public-url <URL>` | Custom HTTPS URL (Tailscale Serve is also auto-detected when `tailscale serve --bg 8742` is active). |
-| `--new-token` | Rotate the persisted 32-char pairing token (invalidates previously paired phones). |
-| `--no-tray` | Disable the Windows System Tray icon. |
-| `--lockfile <PATH>` | Explicit path to League's `lockfile`. |
-| `--web-dir <PATH>` | Serve PWA files from disk instead of the embedded binary bundle. |
+| `--tunnel` | Start a free Cloudflare Quick Tunnel (auto-downloads official `cloudflared.exe` on first run) |
+| `--pwa-url <URL>` | Permanent hosted PWA URL (persisted in `%APPDATA%\LockIn\config.json`) |
+| `--mock` | Run the simulated match flow without League of Legends open |
+| `--port <PORT>` | HTTP/WebSocket bind port (default: `8742`) |
+| `--public-url <URL>` | Custom HTTPS URL (Tailscale Serve is also auto-detected when active) |
+| `--new-token` | Rotate the persisted 32-char pairing token (invalidates previously paired phones) |
+| `--no-tray` | Disable the Windows System Tray icon |
+| `--silent` | Start minimized in the tray without opening the flyout |
 
 </details>
 
----
-
-## Build from Source
+<details>
+<summary><b>Build from Source</b></summary>
+<br>
 
 Requires **Rust** (Windows MSVC toolchain) and **Bun**.
 
@@ -178,30 +169,23 @@ cargo build --release --manifest-path agent/Cargo.toml
 
 Output binary: `agent\target\release\lockin-agent.exe`
 
-<details>
-<summary>Repository layout</summary>
+</details>
 
-```text
-LockIn/
-├── agent/                  # Native Rust PC companion (~5 MB exe, <15 MB RAM)
-│   └── src/
-│       ├── lcu/            # Auto-discovery (lockfile + process), REST & WAMP WS
-│       ├── runes/          # Meta-runes engine (U.GG + Riot LCU + fallback cache)
-│       ├── push/           # Pure-Rust RFC 8291 (aes128gcm) + RFC 8292 (VAPID ES256)
-│       ├── server/         # Axum HTTP/WS bridge + rust-embed PWA + localhost /pair QR
-│       ├── tunnel.rs       # Built-in Cloudflare Quick Tunnel manager
-│       ├── tray.rs         # Windows System Tray + HKCU autostart
-│       └── mock/           # Full match flow simulator (--mock)
-├── web/                    # Svelte 5 + Tailwind CSS v4 + TypeScript + custom Push SW
-├── assets/                 # Hero banner, animated demo.gif & live mobile screenshots
-├── install.ps1             # One-line Windows PowerShell installer (SHA-256 verified)
-└── uninstall.ps1           # One-line Windows PowerShell uninstaller
-```
+<a id="faq"></a>
+
+<details>
+<summary><b>FAQ &amp; Vanguard Safety</b></summary>
+<br>
+
+- **Is LockIn safe with Riot Vanguard?** Yes. LockIn communicates exclusively with Riot's official local League Client REST &amp; WAMP WebSocket API (**LCU** on `127.0.0.1`), the same local interface used by companion apps like Porofessor, Blitz, and U.GG. It never reads or touches game memory.
+- **Does it work when I'm not on Wi-Fi?** Yes. By default `lockin` opens a zero-account Cloudflare Quick Tunnel over HTTPS/WSS, so your phone stays connected over 5G/LTE too.
+- **Can I try it without opening League of Legends?** Yes — run `lockin --mock` to test Lobby, Friends, Chat, Queue, Ready Check, Ranked Draft, and ARAM Bench end-to-end.
+- **How do updates work?** LockIn checks GitHub Releases in the background and shows a 1-click **Update Now** button inside the System Tray panel. Every download is SHA-256 verified before replacing the binary, and the mobile PWA auto-reloads when a new version is live.
 
 </details>
 
 ---
 
 <p align="center">
-  <a href="./LICENSE">MIT License</a> &copy; 2026 <a href="https://github.com/xKrysti4n">xKrysti4n</a>
+  <sub>LockIn is an unofficial open-source companion and is not endorsed by Riot Games. <a href="./LICENSE">MIT License</a> &copy; 2026 <a href="https://github.com/xKrysti4n">xKrysti4n</a>.</sub>
 </p>
