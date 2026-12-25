@@ -28,8 +28,8 @@ export default defineConfig({
         short_name: 'LockIn',
         description:
           'Ultra-lightweight mobile companion for League of Legends Ready Check, Champ Select & Meta Runes',
-        theme_color: '#090b10',
-        background_color: '#090b10',
+        theme_color: '#0a0a0a',
+        background_color: '#0a0a0a',
         display: 'standalone',
         display_override: ['standalone', 'minimal-ui'],
         orientation: 'portrait',

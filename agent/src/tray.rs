@@ -333,7 +333,7 @@ mod win_tray {
         let (_, _, phys_w, phys_h) = compute_popup_rect();
         let webview = WebViewBuilder::with_web_context(&mut ctx)
             .with_url(tray_ui_url)
-            .with_background_color((14, 15, 18, 255))
+            .with_background_color((10, 10, 10, 255))
             .with_bounds(Rect {
                 position: PhysicalPosition::new(0, 0).into(),
                 size: PhysicalSize::new(phys_w, phys_h).into(),

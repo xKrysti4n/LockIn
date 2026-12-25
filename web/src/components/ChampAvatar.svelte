@@ -25,7 +25,6 @@
   let imgFailed = $state(false);
 
   $effect(() => {
-    // Reset error state whenever champion key changes
     void champion?.key;
     imgFailed = false;
   });
@@ -42,23 +41,22 @@
             : 'aspect-square w-full text-sm'
   );
 
-  const ringClass = $derived(
+  const ringStyle = $derived(
     ring === 'gold'
-      ? 'ring-2 ring-[#c8aa6e] shadow-[0_0_16px_rgba(200,170,110,0.35)]'
+      ? 'box-shadow: 0 0 0 2px var(--accent);'
       : ring === 'crimson'
-        ? 'ring-2 ring-[#e84057] shadow-[0_0_16px_rgba(232,64,87,0.35)]'
+        ? 'box-shadow: 0 0 0 2px var(--danger);'
         : ring === 'hextech'
-          ? 'ring-2 ring-[#0ac8b9] shadow-[0_0_14px_rgba(10,200,185,0.3)]'
-          : 'ring-1 ring-white/10'
+          ? 'box-shadow: 0 0 0 2px var(--info);'
+          : 'box-shadow: 0 0 0 1px var(--border);'
   );
 
-  const initials = $derived(
-    champion?.name ? champion.name.slice(0, 2).toUpperCase() : '?'
-  );
+  const initials = $derived(champion?.name ? champion.name.slice(0, 2).toUpperCase() : '?');
 </script>
 
 <div
-  class="relative overflow-hidden rounded-xl bg-[#151b29] select-none {sizeClass} {ringClass} {extraClass}"
+  style="background: var(--surface-2); {ringStyle}"
+  class="t-radius-sm relative overflow-hidden select-none {sizeClass} {extraClass}"
 >
   {#if champion && !imgFailed}
     <img
@@ -67,19 +65,27 @@
       loading="lazy"
       decoding="async"
       onerror={() => (imgFailed = true)}
-      class="h-full w-full object-cover transition-opacity duration-150 {dimmed ? 'opacity-30 grayscale' : ''}"
+      class="h-full w-full object-cover transition-opacity duration-150 {dimmed
+        ? 'opacity-30 grayscale'
+        : ''}"
     />
   {:else}
     <div
-      class="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#1b2234] to-[#0f131d] font-bold tracking-tight text-slate-400 {dimmed ? 'opacity-40' : ''}"
+      class="flex h-full w-full items-center justify-center font-bold tracking-tight {dimmed
+        ? 'opacity-40'
+        : ''}"
+      style="color: var(--fg-muted);"
     >
       {initials}
     </div>
   {/if}
 
   {#if banned}
-    <div class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/45">
-      <div class="h-0.5 w-[120%] -rotate-45 bg-[#e84057]/90 shadow-sm"></div>
+    <div class="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/55">
+      <div
+        class="h-0.5 w-[125%] -rotate-45"
+        style="background: var(--danger);"
+      ></div>
     </div>
   {/if}
 </div>

@@ -142,11 +142,11 @@
   const spell2 = $derived(localSlot ? findSpell(store.spellMap, localSlot.spell2Id) : undefined);
 
   const phaseBanner = $derived.by(() => {
-    if (isFinalization) return { label: 'FINALIZATION', tone: 'emerald' as const };
-    if (isBanTurn && isMyTurnNow) return { label: 'BAN A CHAMPION', tone: 'crimson' as const };
-    if (isPickTurn && isMyTurnNow) return { label: 'YOUR TURN TO PICK', tone: 'gold' as const };
-    if (cs?.phase === 'PLANNING') return { label: 'DECLARE INTENT', tone: 'hextech' as const };
-    return { label: 'WAITING FOR TURN', tone: 'hextech' as const };
+    if (isFinalization) return { label: 'FINALIZATION', colorVar: 'var(--success)' };
+    if (isBanTurn && isMyTurnNow) return { label: 'BAN A CHAMPION', colorVar: 'var(--danger)' };
+    if (isPickTurn && isMyTurnNow) return { label: 'YOUR TURN TO PICK', colorVar: 'var(--accent)' };
+    if (cs?.phase === 'PLANNING') return { label: 'DECLARE INTENT', colorVar: 'var(--info)' };
+    return { label: 'WAITING FOR TURN', colorVar: 'var(--info)' };
   });
 
   function isUnavailable(champId: number): boolean {
@@ -170,25 +170,23 @@
 {#if cs}
   <div class="flex flex-1 flex-col">
     <!-- Phase & Timer Strip -->
-    <section class="border-b border-white/[0.07] bg-[#0e121c] px-4 pt-3 pb-2.5">
+    <section
+      class="border-b px-4 pt-3 pb-2.5"
+      style="border-color: var(--border); background: var(--surface);"
+    >
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5">
           <span
-            class="rounded-md px-2 py-0.5 text-[11px] font-black tracking-wider uppercase {phaseBanner.tone ===
-            'crimson'
-              ? 'bg-[#e84057]/20 text-[#ff7386]'
-              : phaseBanner.tone === 'gold'
-                ? 'bg-[#c8aa6e]/20 text-[#f0e6d2]'
-                : phaseBanner.tone === 'emerald'
-                  ? 'bg-emerald-500/20 text-emerald-300'
-                  : 'bg-[#0ac8b9]/18 text-[#6ceee3]'}"
+            class="t-radius-sm px-2 py-0.5 text-[11px] font-extrabold tracking-wider uppercase"
+            style="background: color-mix(in srgb, {phaseBanner.colorVar} 16%, transparent); color: {phaseBanner.colorVar};"
           >
             {phaseBanner.label}
           </span>
 
           {#if cs.assignedPosition}
             <span
-              class="rounded-md border border-white/10 bg-[#171d2c] px-2 py-0.5 text-[11px] font-bold text-slate-300"
+              class="t-radius-sm border px-2 py-0.5 text-[11px] font-bold"
+              style="border-color: var(--border-strong); background: var(--bg); color: var(--fg);"
             >
               {formatRole(cs.assignedPosition)}
             </span>
@@ -200,17 +198,17 @@
             <button
               type="button"
               onclick={() => (loadoutOpen = true)}
-              class="inline-flex items-center gap-1 rounded-lg border border-[#c8aa6e]/40 bg-[#c8aa6e]/12 px-2.5 py-1 text-[11px] font-bold text-[#f0e6d2] active:scale-95"
+              class="t-radius-sm inline-flex items-center gap-1 border px-2 py-1 text-[11px] font-bold active:scale-95"
+              style="border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);"
             >
-              <Sparkles class="h-3 w-3 text-[#c8aa6e]" />
+              <Sparkles class="h-3 w-3" />
               Runes
             </button>
           {/if}
 
           <span
-            class="font-mono text-2xl font-black tabular-nums leading-none {remainingSec <= 6
-              ? 'text-[#ff6479]'
-              : 'text-[#f0e6d2]'}"
+            class="text-2xl font-black leading-none tabular-nums"
+            style="color: {remainingSec <= 6 ? 'var(--danger)' : 'var(--fg-bright)'};"
           >
             {cs.timer.isInfinite ? '∞' : Math.ceil(remainingSec)}
           </span>
@@ -218,17 +216,10 @@
       </div>
 
       <!-- Thin animated countdown bar -->
-      <div class="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/[0.07]">
+      <div class="mt-2 h-1 w-full overflow-hidden" style="background: var(--border);">
         <div
-          class="h-full rounded-full transition-[width] duration-100 ease-linear {phaseBanner.tone ===
-          'crimson'
-            ? 'bg-[#e84057]'
-            : phaseBanner.tone === 'gold'
-              ? 'bg-[#c8aa6e]'
-              : phaseBanner.tone === 'emerald'
-                ? 'bg-emerald-400'
-                : 'bg-[#0ac8b9]'}"
-          style="width: {timerPct}%"
+          class="h-full transition-[width] duration-100 ease-linear"
+          style="width: {timerPct}%; background: {phaseBanner.colorVar};"
         ></div>
       </div>
 
@@ -237,7 +228,8 @@
         <button
           type="button"
           onclick={() => (teamsExpanded = !teamsExpanded)}
-          class="flex flex-1 items-center justify-between rounded-xl border border-white/[0.07] bg-[#131826] px-2.5 py-1.5 text-left transition active:scale-[0.99]"
+          class="t-radius-md flex flex-1 items-center justify-between border px-2 py-1.5 text-left transition active:scale-[0.99]"
+          style="border-color: var(--border); background: var(--bg);"
         >
           <div class="flex items-center gap-1">
             {#each cs.myTeam as slot (slot.cellId)}
@@ -254,7 +246,10 @@
             {/each}
           </div>
 
-          <div class="flex items-center gap-1 px-1.5 text-[10px] font-bold text-slate-500">
+          <div
+            class="flex items-center gap-1 px-1.5 text-[10px] font-bold"
+            style="color: var(--fg-dim);"
+          >
             <Swords class="h-3 w-3" />
             {#if teamsExpanded}
               <ChevronUp class="h-3.5 w-3.5" />
@@ -280,7 +275,8 @@
           type="button"
           onclick={() => (spellsOpen = true)}
           title="Change Summoner Spells"
-          class="flex shrink-0 items-center gap-1 rounded-xl border border-white/10 bg-[#131826] p-1 transition active:scale-95"
+          class="t-radius-md flex shrink-0 items-center gap-1 border p-1 transition active:scale-95"
+          style="border-color: var(--border-strong); background: var(--bg);"
         >
           <SpellIcon spell={spell1} version={store.ddragonVersion} keyLabel="D" size="sm" />
           <SpellIcon spell={spell2} version={store.ddragonVersion} keyLabel="F" size="sm" />
@@ -289,17 +285,24 @@
 
       <!-- Expanded Teams & Bans Details -->
       {#if teamsExpanded}
-        <div class="mt-2.5 space-y-2.5 rounded-2xl border border-white/[0.08] bg-[#0b0e16] p-3">
+        <div
+          class="t-radius-md mt-2.5 space-y-2.5 border p-3"
+          style="border-color: var(--border); background: var(--bg);"
+        >
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-1.5">
-              <div class="text-[10px] font-bold tracking-wider text-[#0ac8b9] uppercase">
-                Your Team
+              <div
+                class="text-[10px] font-bold tracking-wider uppercase"
+                style="color: var(--info);"
+              >
+                ally_team
               </div>
               {#each cs.myTeam as slot (slot.cellId)}
                 <div
-                  class="flex items-center gap-2 rounded-lg px-1.5 py-1 {slot.isLocalPlayer
-                    ? 'bg-[#c8aa6e]/12 ring-1 ring-[#c8aa6e]/35'
-                    : ''}"
+                  class="t-radius-sm flex items-center gap-2 px-1.5 py-1"
+                  style={slot.isLocalPlayer
+                    ? 'background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);'
+                    : ''}
                 >
                   <ChampAvatar
                     champion={findChampion(
@@ -311,14 +314,14 @@
                     dimmed={!slot.hasLockedIn && slot.championId === 0}
                   />
                   <div class="min-w-0 flex-1">
-                    <div class="truncate text-[11px] font-semibold text-slate-100">
+                    <div class="truncate text-[11px] font-semibold" style="color: var(--fg-bright);">
                       {slot.isLocalPlayer ? 'You' : slot.summonerName}
                     </div>
-                    <div class="truncate text-[10px] text-slate-400">
+                    <div class="truncate text-[10px]" style="color: var(--fg-muted);">
                       {formatRole(slot.assignedPosition)} · {findChampion(
                         store.championMap,
                         slot.championId || slot.championPickIntent
-                      )?.name ?? (slot.isActingNow ? 'Picking…' : '—')}
+                      )?.name ?? (slot.isActingNow ? 'picking...' : '-')}
                     </div>
                   </div>
                 </div>
@@ -326,23 +329,26 @@
             </div>
 
             <div class="space-y-1.5">
-              <div class="text-right text-[10px] font-bold tracking-wider text-[#e84057] uppercase">
-                Enemy Team
+              <div
+                class="text-right text-[10px] font-bold tracking-wider uppercase"
+                style="color: var(--danger);"
+              >
+                enemy_team
               </div>
               {#each cs.theirTeam as slot (slot.cellId)}
-                <div class="flex flex-row-reverse items-center gap-2 rounded-lg px-1.5 py-1">
+                <div class="flex flex-row-reverse items-center gap-2 px-1.5 py-1">
                   <ChampAvatar
                     champion={findChampion(store.championMap, slot.championId)}
                     version={store.ddragonVersion}
                     size="xs"
                   />
                   <div class="min-w-0 flex-1 text-right">
-                    <div class="truncate text-[11px] font-semibold text-slate-200">
+                    <div class="truncate text-[11px] font-semibold" style="color: var(--fg);">
                       {slot.summonerName}
                     </div>
-                    <div class="truncate text-[10px] text-slate-400">
+                    <div class="truncate text-[10px]" style="color: var(--fg-muted);">
                       {findChampion(store.championMap, slot.championId)?.name ??
-                        (slot.isActingNow ? 'Picking…' : '—')} · {formatRole(slot.assignedPosition)}
+                        (slot.isActingNow ? 'picking...' : '-')} · {formatRole(slot.assignedPosition)}
                     </div>
                   </div>
                 </div>
@@ -351,7 +357,10 @@
           </div>
 
           {#if cs.myBans.length > 0 || cs.theirBans.length > 0}
-            <div class="flex items-center justify-between border-t border-white/[0.07] pt-2">
+            <div
+              class="flex items-center justify-between border-t pt-2"
+              style="border-color: var(--border);"
+            >
               <div class="flex items-center gap-1">
                 {#each cs.myBans as id, i (`mb-${id}-${i}`)}
                   <ChampAvatar
@@ -362,8 +371,11 @@
                   />
                 {/each}
               </div>
-              <span class="text-[10px] font-bold tracking-widest text-slate-500 uppercase">
-                Bans
+              <span
+                class="text-[10px] font-bold tracking-widest uppercase"
+                style="color: var(--fg-dim);"
+              >
+                bans
               </span>
               <div class="flex items-center gap-1">
                 {#each cs.theirBans as id, i (`tb-${id}-${i}`)}
@@ -382,11 +394,12 @@
     </section>
 
     {#if isFinalization}
-      <!-- FINALIZATION VIEW: Hero + Meta Runes + Skin Carousel + Summoner Spells -->
-      <main class="flex flex-1 flex-col gap-4 px-4 pt-4 pb-24">
+      <!-- FINALIZATION VIEW -->
+      <main class="flex flex-1 flex-col gap-3.5 px-4 pt-4 pb-24">
         <!-- Hero Card with live Splash Art backdrop -->
         <div
-          class="relative overflow-hidden rounded-3xl border border-[#c8aa6e]/35 bg-[#121826] p-4 shadow-xl"
+          class="t-surface t-radius-lg relative overflow-hidden p-3.5"
+          style="border-color: color-mix(in srgb, var(--accent) 45%, transparent);"
         >
           {#if equippedSkin?.splashUrl}
             <img
@@ -395,11 +408,11 @@
               class="pointer-events-none absolute inset-0 h-full w-full scale-105 object-cover object-top opacity-25 blur-[2px]"
             />
             <div
-              class="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#090b10]/95 via-[#090b10]/75 to-[#090b10]/45"
+              class="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0a0a0a]/95 via-[#0a0a0a]/75 to-[#0a0a0a]/45"
             ></div>
           {/if}
 
-          <div class="relative flex items-center gap-4">
+          <div class="relative flex items-center gap-3.5">
             <ChampAvatar
               champion={activeChampion}
               version={store.ddragonVersion}
@@ -407,24 +420,26 @@
               ring="gold"
             />
             <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5 text-xs font-bold tracking-wider text-emerald-300 uppercase">
+              <div
+                class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase"
+                style="color: var(--success);"
+              >
                 <Check class="h-3.5 w-3.5" />
-                Locked In · {formatRoleFull(cs.assignedPosition)}
+                locked_in · {formatRoleFull(cs.assignedPosition)}
               </div>
-              <h2 class="mt-0.5 truncate text-2xl font-extrabold text-[#f0e6d2]">
+              <h2 class="mt-0.5 truncate text-xl font-extrabold" style="color: var(--fg-bright);">
                 {activeChampion?.name ?? 'Champion'}
               </h2>
-              <p class="truncate text-xs text-slate-300/80">
+              <p class="truncate text-[11px]" style="color: var(--fg-muted);">
                 {equippedSkin?.name ?? 'Classic'}
                 {#if cs.appliedRunePageName}
-                  · <span class="text-emerald-300">{cs.appliedRunePageName}</span>
+                  · <span style="color: var(--success);">{cs.appliedRunePageName}</span>
                 {/if}
               </p>
             </div>
           </div>
         </div>
 
-        <!-- 1-Tap Meta Runes Panel -->
         {#if activeChampId > 0}
           <RuneCardsPanel
             championId={activeChampId}
@@ -433,75 +448,92 @@
           />
         {/if}
 
-        <!-- Skin Carousel -->
         <SkinCarousel
           skins={cs.availableSkins}
           selectedSkinId={localSlot?.selectedSkinId ?? 0}
         />
 
         <!-- Inline Summoner Spells Card -->
-        <div class="rounded-3xl border border-white/[0.08] bg-[#111520] p-4">
+        <div class="t-surface t-radius-lg p-3.5">
           <div class="mb-3 flex items-center justify-between">
-            <span class="text-xs font-bold tracking-wider text-slate-300 uppercase">
-              Summoner Spells
+            <span
+              class="text-[11px] font-bold tracking-wider uppercase"
+              style="color: var(--fg-bright);"
+            >
+              summoner_spells
             </span>
-            <div class="flex rounded-lg border border-white/10 bg-[#090b10] p-0.5">
+            <div
+              class="t-radius-sm flex border p-0.5"
+              style="border-color: var(--border); background: var(--bg);"
+            >
               <button
                 type="button"
                 onclick={() => store.setFlashKey('D')}
-                class="rounded-md px-2.5 py-1 text-[11px] font-extrabold {store.flashKey === 'D'
-                  ? 'bg-[#c8aa6e] text-[#090b10]'
-                  : 'text-slate-400'}"
+                class="t-radius-sm px-2.5 py-0.5 text-[10px] font-extrabold"
+                style={store.flashKey === 'D'
+                  ? 'background: var(--accent); color: var(--accent-fg);'
+                  : 'color: var(--fg-muted);'}
               >
                 Flash D
               </button>
               <button
                 type="button"
                 onclick={() => store.setFlashKey('F')}
-                class="rounded-md px-2.5 py-1 text-[11px] font-extrabold {store.flashKey === 'F'
-                  ? 'bg-[#c8aa6e] text-[#090b10]'
-                  : 'text-slate-400'}"
+                class="t-radius-sm px-2.5 py-0.5 text-[10px] font-extrabold"
+                style={store.flashKey === 'F'
+                  ? 'background: var(--accent); color: var(--accent-fg);'
+                  : 'color: var(--fg-muted);'}
               >
                 Flash F
               </button>
             </div>
           </div>
 
-          <div class="mb-3 grid grid-cols-2 gap-2.5">
+          <div class="mb-3 grid grid-cols-2 gap-2">
             <button
               type="button"
               onclick={() => (spellsOpen = true)}
-              class="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-[#0b0e16] p-2.5 text-left active:scale-98"
+              class="t-radius-md flex items-center gap-2.5 border p-2 text-left active:scale-98"
+              style="border-color: var(--border); background: var(--bg);"
             >
               <SpellIcon spell={spell1} version={store.ddragonVersion} keyLabel="D" size="md" />
               <div class="min-w-0">
-                <div class="text-[10px] font-bold text-slate-500 uppercase">Key D</div>
-                <div class="truncate text-sm font-bold text-white">{spell1?.name ?? '—'}</div>
+                <div class="text-[10px] font-bold uppercase" style="color: var(--fg-dim);">
+                  Key D
+                </div>
+                <div class="truncate text-xs font-bold" style="color: var(--fg-bright);">
+                  {spell1?.name ?? '-'}
+                </div>
               </div>
             </button>
 
             <button
               type="button"
               onclick={() => (spellsOpen = true)}
-              class="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-[#0b0e16] p-2.5 text-left active:scale-98"
+              class="t-radius-md flex items-center gap-2.5 border p-2 text-left active:scale-98"
+              style="border-color: var(--border); background: var(--bg);"
             >
               <SpellIcon spell={spell2} version={store.ddragonVersion} keyLabel="F" size="md" />
               <div class="min-w-0">
-                <div class="text-[10px] font-bold text-slate-500 uppercase">Key F</div>
-                <div class="truncate text-sm font-bold text-white">{spell2?.name ?? '—'}</div>
+                <div class="text-[10px] font-bold uppercase" style="color: var(--fg-dim);">
+                  Key F
+                </div>
+                <div class="truncate text-xs font-bold" style="color: var(--fg-bright);">
+                  {spell2?.name ?? '-'}
+                </div>
               </div>
             </button>
           </div>
 
-          <div class="grid grid-cols-5 gap-2">
+          <div class="grid grid-cols-5 gap-1.5">
             {#each (store.catalog?.spells ?? []).slice(0, 10) as sp (sp.id)}
               <button
                 type="button"
                 onclick={() => store.pickSecondarySpell(sp.id)}
-                class="flex flex-col items-center gap-1 rounded-xl border p-1.5 transition active:scale-95 {sp.id ===
-                  localSlot?.spell1Id || sp.id === localSlot?.spell2Id
-                  ? 'border-[#0ac8b9]/50 bg-[#0ac8b9]/12'
-                  : 'border-white/[0.06] bg-[#0b0e16]'}"
+                class="t-radius-sm flex flex-col items-center gap-1 border p-1.5 transition active:scale-95"
+                style={sp.id === localSlot?.spell1Id || sp.id === localSlot?.spell2Id
+                  ? 'border-color: var(--info); background: color-mix(in srgb, var(--info) 12%, var(--bg));'
+                  : 'border-color: var(--border); background: var(--bg);'}
               >
                 <SpellIcon
                   spell={sp}
@@ -513,7 +545,9 @@
                       : undefined}
                   size="sm"
                 />
-                <span class="w-full truncate text-center text-[10px] text-slate-300">{sp.name}</span>
+                <span class="w-full truncate text-center text-[10px]" style="color: var(--fg);">
+                  {sp.name}
+                </span>
               </button>
             {/each}
           </div>
@@ -525,11 +559,14 @@
         {#if topMasteryChamps.length > 0 && !searchQuery.trim() && !isBanTurn}
           <div>
             <div class="mb-2 flex items-center justify-between">
-              <span class="flex items-center gap-1 text-[11px] font-bold tracking-wider text-[#c8aa6e] uppercase">
+              <span
+                class="flex items-center gap-1 text-[11px] font-bold tracking-wider uppercase"
+                style="color: var(--accent);"
+              >
                 <Sparkles class="h-3 w-3" />
-                Top Mastery
+                top_mastery
               </span>
-              <span class="text-[10px] text-slate-500">1-tap hover</span>
+              <span class="text-[10px]" style="color: var(--fg-dim);">1-tap hover</span>
             </div>
 
             <div class="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1">
@@ -548,10 +585,13 @@
                     banned={bannedSet.has(item.champ.id)}
                     ring={selectedLocalChampId === item.champ.id ? 'gold' : 'none'}
                   />
-                  <span class="w-full truncate text-center text-[11px] font-semibold text-slate-200">
+                  <span
+                    class="w-full truncate text-center text-[10px] font-semibold"
+                    style="color: var(--fg);"
+                  >
                     {item.champ.name}
                   </span>
-                  <span class="text-[9px] font-bold text-[#c8aa6e]/90">
+                  <span class="text-[9px] font-bold" style="color: var(--accent);">
                     {formatMasteryPoints(item.entry.championPoints)}
                   </span>
                 </button>
@@ -564,20 +604,22 @@
         <div class="space-y-2">
           <div class="relative">
             <Search
-              class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-500"
+              class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+              style="color: var(--fg-dim);"
             />
             <input
               type="search"
               bind:value={searchQuery}
-              placeholder={isBanTurn ? 'Search champion to ban…' : 'Search champion…'}
-              class="w-full rounded-xl border border-white/10 bg-[#111520] py-2.5 pr-9 pl-10 text-sm text-white placeholder:text-slate-500 focus:border-[#c8aa6e] focus:outline-none"
+              placeholder={isBanTurn ? 'search champion to ban...' : 'search champion...'}
+              class="t-input w-full py-2.5 pr-9 pl-9.5 text-xs"
             />
             {#if searchQuery}
               <button
                 type="button"
                 onclick={() => (searchQuery = '')}
                 aria-label="Clear search"
-                class="absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-slate-300"
+                class="t-radius-sm absolute top-1/2 right-2.5 flex h-6 w-6 -translate-y-1/2 items-center justify-center"
+                style="background: var(--surface-2); color: var(--fg-muted);"
               >
                 <X class="h-3.5 w-3.5" />
               </button>
@@ -589,10 +631,10 @@
               <button
                 type="button"
                 onclick={() => (roleFilter = tag)}
-                class="shrink-0 rounded-lg border px-2.5 py-1 text-xs font-semibold transition {roleFilter ===
-                tag
-                  ? 'border-[#c8aa6e]/60 bg-[#c8aa6e]/15 text-[#f0e6d2]'
-                  : 'border-white/[0.08] bg-[#111520] text-slate-400'}"
+                class="t-radius-sm shrink-0 border px-2.5 py-1 text-[11px] font-bold transition"
+                style={roleFilter === tag
+                  ? 'border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent);'
+                  : 'border-color: var(--border); background: var(--surface); color: var(--fg-muted);'}
               >
                 {tag}
               </button>
@@ -623,15 +665,17 @@
               />
               {#if !isBanTurn && pickedSet.has(champ.id)}
                 <span
-                  class="pointer-events-none absolute top-1 right-1 rounded bg-black/80 px-1 py-0.5 text-[8px] font-black text-slate-300 uppercase"
+                  class="t-radius-sm pointer-events-none absolute top-1 right-1 bg-black/85 px-1 py-0.5 text-[8px] font-extrabold uppercase"
+                  style="color: var(--fg-muted);"
                 >
                   Taken
                 </span>
               {/if}
               <span
-                class="w-full truncate text-[11px] font-medium {selectedLocalChampId === champ.id
-                  ? 'font-bold text-[#f0e6d2]'
-                  : 'text-slate-300'}"
+                class="w-full truncate text-[10px] font-medium"
+                style="color: {selectedLocalChampId === champ.id
+                  ? 'var(--accent)'
+                  : 'var(--fg)'};"
               >
                 {champ.name}
               </span>
@@ -642,7 +686,8 @@
 
       <!-- Sticky One-Handed Lock-In / Ban Action Bar -->
       <div
-        class="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#0c1019]/95 px-4 pt-3 backdrop-blur-lg"
+        class="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t px-4 pt-3 backdrop-blur-lg"
+        style="border-color: var(--border); background: var(--surface-header);"
       >
         <div class="mx-auto flex max-w-lg items-center gap-3">
           <ChampAvatar
@@ -656,25 +701,25 @@
             type="button"
             disabled={!hoveredChampion || !isMyTurnNow || store.busyAction}
             onclick={handleLockIn}
-            class="flex h-13 flex-1 items-center justify-center gap-2 rounded-2xl text-sm font-black tracking-[0.12em] uppercase transition active:scale-[0.98] disabled:opacity-40 {isBanTurn
-              ? 'bg-gradient-to-r from-[#e84057] to-[#c92a42] text-white shadow-[0_8px_24px_rgba(232,64,87,0.32)]'
-              : 'bg-gradient-to-r from-[#c8aa6e] to-[#a98648] text-[#090b10] shadow-[0_8px_24px_rgba(200,170,110,0.28)]'}"
+            class="t-radius-md flex h-12.5 flex-1 items-center justify-center gap-2 text-xs font-extrabold tracking-[0.14em] uppercase transition active:scale-[0.98] disabled:opacity-40 {isBanTurn
+              ? 't-btn-danger'
+              : 't-btn-accent'}"
           >
             {#if isBanTurn}
-              <Ban class="h-4.5 w-4.5 stroke-[2.5]" />
+              <Ban class="h-4 w-4 stroke-[2.5]" />
               {hoveredChampion ? `Ban ${hoveredChampion.name}` : 'Select Ban'}
             {:else if isMyTurnNow}
-              <Lock class="h-4.5 w-4.5 stroke-[2.5]" />
+              <Lock class="h-4 w-4 stroke-[2.5]" />
               {hoveredChampion ? `Lock In ${hoveredChampion.name}` : 'Select Champion'}
             {:else}
-              {hoveredChampion ? `Hovering ${hoveredChampion.name}…` : 'Waiting for your turn…'}
+              {hoveredChampion ? `Hovering ${hoveredChampion.name}...` : 'Waiting for turn...'}
             {/if}
           </button>
         </div>
       </div>
     {/if}
 
-    <!-- Early Runes & Skins Sheet (for Pick phase before Finalization) -->
+    <!-- Early Runes & Skins Sheet -->
     {#if loadoutOpen && activeChampId > 0}
       <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/75 backdrop-blur-xs">
         <button
@@ -685,19 +730,23 @@
         ></button>
 
         <div
-          class="safe-bottom max-h-[82dvh] space-y-4 overflow-y-auto rounded-t-3xl border-t border-white/12 bg-[#0c1019] px-4 pt-4 shadow-2xl"
+          class="safe-bottom t-radius-lg max-h-[82dvh] space-y-3.5 overflow-y-auto border-t px-4 pt-4 shadow-2xl"
+          style="border-color: var(--border-strong); background: var(--bg);"
         >
           <div class="flex items-center justify-between">
             <div>
-              <h2 class="text-base font-bold text-[#f0e6d2]">
+              <h2 class="text-sm font-bold" style="color: var(--fg-bright);">
                 {activeChampion?.name ?? 'Champion'} Loadout
               </h2>
-              <p class="text-xs text-slate-400">Import meta runes &amp; pick a skin</p>
+              <p class="text-[11px]" style="color: var(--fg-muted);">
+                Import meta runes &amp; pick a skin
+              </p>
             </div>
             <button
               type="button"
               onclick={() => (loadoutOpen = false)}
-              class="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#181f30] text-slate-300"
+              class="t-surface-2 t-radius-sm flex h-8.5 w-8.5 items-center justify-center"
+              style="color: var(--fg-muted);"
             >
               <X class="h-4 w-4" />
             </button>

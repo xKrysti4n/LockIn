@@ -16,7 +16,7 @@ pub struct TrayActionBody {
     pub action: String,
 }
 
-/// Localhost-only JSON live status endpoint polled by the Riot Vanguard-style tray flyout.
+/// Localhost-only JSON live status endpoint polled by the floating tray panel.
 pub async fn handle_tray_status(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     State(state): State<SharedServerState>,
@@ -28,21 +28,21 @@ pub async fn handle_tray_status(
     let app = state.state_rx.borrow().clone();
     let push_subs = state.push.subscription_count().await;
     let phase_label = match &app.phase {
-        GamePhase::None => "BEZCZYNNY",
+        GamePhase::None => "IDLE",
         GamePhase::Lobby => "LOBBY",
-        GamePhase::Matchmaking => "W KOLEJCE",
-        GamePhase::ReadyCheck => "READY CHECK",
-        GamePhase::ChampSelect => "CHAMP SELECT",
-        GamePhase::InProgress => "W GRZE",
-        GamePhase::EndOfGame => "PO MECZU",
-        GamePhase::Other(_) => "AKTYWNY",
+        GamePhase::Matchmaking => "IN_QUEUE",
+        GamePhase::ReadyCheck => "READY_CHECK",
+        GamePhase::ChampSelect => "CHAMP_SELECT",
+        GamePhase::InProgress => "IN_GAME",
+        GamePhase::EndOfGame => "POST_GAME",
+        GamePhase::Other(_) => "ACTIVE",
     };
 
     Json(json!({
         "version": env!("CARGO_PKG_VERSION"),
         "mode": match state.mode {
-            AgentMode::Mock => "MOCK",
-            AgentMode::Live => "LIVE",
+            AgentMode::Mock => "mock",
+            AgentMode::Live => "live",
         },
         "lcuConnected": app.lcu_connected,
         "summonerName": app.summoner_name,
@@ -105,7 +105,7 @@ pub async fn handle_tray_action(
     Json(json!({ "ok": true })).into_response()
 }
 
-/// Renders the Riot Vanguard-inspired dark floating tray panel (localhost-only).
+/// Renders the floating tray flyout in OpenCode / AnomalyCo default aesthetic (with Hextech toggle).
 pub async fn handle_tray_ui(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     State(state): State<SharedServerState>,
@@ -117,8 +117,8 @@ pub async fn handle_tray_ui(
     let qr_svg = QrCode::new(state.urls.primary_url.as_bytes())
         .map(|code| {
             code.render::<svg::Color>()
-                .min_dimensions(164, 164)
-                .dark_color(svg::Color("#0c0e13"))
+                .min_dimensions(156, 156)
+                .dark_color(svg::Color("#0a0a0a"))
                 .light_color(svg::Color("#ffffff"))
                 .quiet_zone(true)
                 .build()
@@ -126,18 +126,54 @@ pub async fn handle_tray_ui(
         .unwrap_or_default();
 
     let mode_tag = match state.mode {
-        AgentMode::Mock => "MOCK",
-        AgentMode::Live => "LIVE",
+        AgentMode::Mock => "[mock]",
+        AgentMode::Live => "[live]",
     };
 
     let html = format!(
         r##"<!doctype html>
-<html lang="pl">
+<html lang="en" data-theme="opencode">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>LockIn</title>
 <style>
+  :root, [data-theme='opencode'] {{
+    --bg: #0a0a0a;
+    --bar: #0e0e0e;
+    --surface: #141414;
+    --surface-hover: #1c1c1c;
+    --border: #262626;
+    --fg: #eeeeee;
+    --fg-bright: #fdfcfc;
+    --fg-muted: #8a8a8a;
+    --fg-dim: #5c5c5c;
+    --accent: #fab283;
+    --ok: #7fd88f;
+    --info: #56b6c2;
+    --warn: #e5c07b;
+    --danger: #e06c75;
+    --radius: 4px;
+    --font: 'JetBrains Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  }}
+  [data-theme='hextech'] {{
+    --bg: #090b10;
+    --bar: #0c0f17;
+    --surface: #131824;
+    --surface-hover: #1a2132;
+    --border: #232a3b;
+    --fg: #f1f5f9;
+    --fg-bright: #f0e6d2;
+    --fg-muted: #8b95a8;
+    --fg-dim: #64748b;
+    --accent: #c8aa6e;
+    --ok: #14d8a5;
+    --info: #0ac8b9;
+    --warn: #d4b572;
+    --danger: #e84057;
+    --radius: 8px;
+    --font: 'Segoe UI Variable', 'Segoe UI', Inter, system-ui, sans-serif;
+  }}
   * {{ box-sizing: border-box; user-select: none; -webkit-user-select: none; }}
   html, body {{
     margin: 0;
@@ -145,49 +181,56 @@ pub async fn handle_tray_ui(
     width: 100%;
     height: 100%;
     overflow: hidden;
-    background: #0e0f12;
-    color: #f3f4f6;
-    font-family: 'Segoe UI Variable', 'Segoe UI', Inter, system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font);
     -webkit-font-smoothing: antialiased;
   }}
   .shell {{
     display: flex;
     flex-direction: column;
     height: 100vh;
-    background: #0e0f12;
-    border: 1px solid #22252e;
-    border-radius: 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
     overflow: hidden;
   }}
-  /* Top Header — exact Riot Vanguard dark minimalist bar */
   .topbar {{
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 13px 14px 12px;
-    border-bottom: 1px solid #1b1d24;
-    background: #0b0c0f;
+    padding: 11px 13px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bar);
   }}
   .brand {{
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
+  }}
+  .glyph {{
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 800;
   }}
   .brand-title {{
     font-size: 12px;
     font-weight: 800;
-    letter-spacing: 0.16em;
-    color: #f0e6d2;
-    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--fg-bright);
   }}
   .mode-pill {{
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    padding: 2px 6px;
-    border-radius: 4px;
-    background: rgba(10, 200, 185, 0.14);
-    color: #2dd4bf;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--info);
   }}
   .top-actions {{
     display: flex;
@@ -195,120 +238,123 @@ pub async fn handle_tray_ui(
     gap: 4px;
   }}
   .icon-btn {{
-    width: 28px;
-    height: 28px;
+    height: 26px;
+    min-width: 26px;
+    padding: 0 6px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 0;
-    border-radius: 6px;
+    border: 1px solid transparent;
+    border-radius: var(--radius);
     background: transparent;
-    color: #8b91a0;
+    color: var(--fg-muted);
+    font-family: var(--font);
+    font-size: 10px;
+    font-weight: 700;
     cursor: pointer;
-    transition: background 120ms, color 120ms;
+    transition: background 120ms, color 120ms, border-color 120ms;
   }}
   .icon-btn:hover {{
-    background: #1b1e27;
-    color: #f3f4f6;
+    background: var(--surface-hover);
+    border-color: var(--border);
+    color: var(--fg-bright);
   }}
   .content {{
     flex: 1;
     overflow-y: auto;
-    padding: 14px 14px 12px;
+    padding: 13px;
     display: flex;
     flex-direction: column;
-    gap: 13px;
+    gap: 12px;
   }}
   .section-label {{
     font-size: 10px;
     font-weight: 700;
-    letter-spacing: 0.12em;
-    color: #6b7280;
+    letter-spacing: 0.1em;
+    color: var(--fg-dim);
     text-transform: uppercase;
-    margin: 0 0 7px 2px;
+    margin: 0 0 6px 1px;
   }}
   .cards {{
     display: flex;
     flex-direction: column;
     gap: 6px;
   }}
-  /* Riot Vanguard signature card with vertical left accent bar */
   .card {{
     position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 12px 10px 14px;
-    background: #15171d;
-    border: 1px solid #20232c;
-    border-radius: 8px;
+    padding: 9px 11px 9px 13px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
     overflow: hidden;
   }}
   .card::before {{
     content: '';
     position: absolute;
     left: 0;
-    top: 7px;
-    bottom: 7px;
+    top: 6px;
+    bottom: 6px;
     width: 3px;
-    border-radius: 0 3px 3px 0;
-    background: #4b5563;
+    background: var(--fg-dim);
   }}
-  .card.ok::before {{ background: #14d8a5; }}
-  .card.gold::before {{ background: #c8aa6e; }}
-  .card.muted::before {{ background: #4b5563; }}
+  .card.ok::before {{ background: var(--ok); }}
+  .card.warn::before {{ background: var(--accent); }}
+  .card.info::before {{ background: var(--info); }}
   .card-left {{
     display: flex;
     flex-direction: column;
     min-width: 0;
   }}
   .card-title {{
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 600;
-    color: #f3f4f6;
+    color: var(--fg-bright);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }}
   .card-sub {{
-    font-size: 10.5px;
-    color: #7b8293;
-    margin-top: 1px;
+    font-size: 10px;
+    color: var(--fg-muted);
+    margin-top: 2px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }}
   .card-status {{
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 800;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     flex-shrink: 0;
-    margin-left: 10px;
+    margin-left: 8px;
   }}
-  .st-ok {{ color: #14d8a5; }}
-  .st-gold {{ color: #d4b572; }}
-  .st-muted {{ color: #6b7280; }}
-  /* QR Pairing Card */
+  .st-ok {{ color: var(--ok); }}
+  .st-warn {{ color: var(--accent); }}
+  .st-info {{ color: var(--info); }}
+  .st-muted {{ color: var(--fg-dim); }}
   .qr-card {{
     display: flex;
     align-items: center;
-    gap: 13px;
-    padding: 11px;
-    background: #15171d;
-    border: 1px solid #20232c;
-    border-radius: 10px;
+    gap: 12px;
+    padding: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
   }}
   .qr-box {{
     flex-shrink: 0;
     background: #ffffff;
-    padding: 6px;
-    border-radius: 8px;
+    padding: 5px;
+    border-radius: var(--radius);
     line-height: 0;
   }}
   .qr-box svg {{
-    width: 116px;
-    height: 116px;
+    width: 112px;
+    height: 112px;
     display: block;
   }}
   .qr-info {{
@@ -319,55 +365,54 @@ pub async fn handle_tray_ui(
     gap: 6px;
   }}
   .qr-heading {{
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 700;
-    color: #f0e6d2;
+    color: var(--fg-bright);
   }}
   .qr-desc {{
-    font-size: 11px;
+    font-size: 10.5px;
     line-height: 1.4;
-    color: #8b91a0;
+    color: var(--fg-muted);
   }}
   .copy-btn {{
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    padding: 7px 10px;
-    border-radius: 7px;
-    border: 1px solid rgba(200, 170, 110, 0.35);
-    background: rgba(200, 170, 110, 0.12);
-    color: #f0e6d2;
-    font-size: 11px;
+    padding: 7px 9px;
+    border-radius: var(--radius);
+    border: 1px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+    font-family: var(--font);
+    font-size: 10.5px;
     font-weight: 700;
     cursor: pointer;
-    transition: background 120ms, transform 80ms;
+    transition: background 120ms, color 120ms;
   }}
-  .copy-btn:hover {{ background: rgba(200, 170, 110, 0.22); }}
-  .copy-btn:active {{ transform: scale(0.97); }}
-  /* Meta & Footer */
+  .copy-btn:hover {{ background: var(--accent); color: #0a0a0a; }}
   .meta-row {{
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 11px;
-    color: #6b7280;
-    padding: 0 2px;
+    font-size: 10.5px;
+    color: var(--fg-dim);
+    padding: 0 1px;
   }}
   .link-btn {{
     border: 0;
     background: transparent;
-    color: #8b91a0;
-    font-size: 11px;
+    color: var(--fg-muted);
+    font-family: var(--font);
+    font-size: 10.5px;
     cursor: pointer;
     padding: 2px 4px;
-    border-radius: 4px;
+    border-radius: var(--radius);
   }}
-  .link-btn:hover {{ color: #f3f4f6; background: #1a1d25; }}
+  .link-btn:hover {{ color: var(--fg-bright); background: var(--surface-hover); }}
   .footer {{
-    padding: 10px 14px 14px;
-    border-top: 1px solid #1b1d24;
-    background: #0b0c0f;
+    padding: 10px 13px 13px;
+    border-top: 1px solid var(--border);
+    background: var(--bar);
     display: flex;
     gap: 8px;
   }}
@@ -377,131 +422,134 @@ pub async fn handle_tray_ui(
     align-items: center;
     justify-content: center;
     gap: 8px;
-    height: 38px;
-    border-radius: 8px;
-    border: 1px solid #262a35;
-    background: #161922;
-    color: #f3f4f6;
-    font-size: 12.5px;
-    font-weight: 600;
+    height: 36px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--fg-bright);
+    font-family: var(--font);
+    font-size: 11.5px;
+    font-weight: 700;
     cursor: pointer;
     transition: background 120ms, border-color 120ms;
   }}
   .primary-btn:hover {{
-    background: #1d212d;
-    border-color: rgba(20, 216, 165, 0.45);
+    background: var(--surface-hover);
+    border-color: var(--accent);
   }}
   .quit-btn {{
-    width: 38px;
-    height: 38px;
+    width: 36px;
+    height: 36px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 8px;
-    border: 1px solid #2a1d21;
-    background: #191215;
-    color: #f87171;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--danger);
     cursor: pointer;
-    transition: background 120ms;
+    transition: background 120ms, border-color 120ms;
   }}
-  .quit-btn:hover {{ background: #2c151b; }}
+  .quit-btn:hover {{ border-color: var(--danger); background: #221215; }}
 </style>
 </head>
 <body>
   <div class="shell">
     <div class="topbar">
       <div class="brand">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-          <path d="M12 2.5L20 7.2V16.8L12 21.5L4 16.8V7.2L12 2.5Z" stroke="#c8aa6e" stroke-width="1.9" stroke-linejoin="round" fill="#131722"/>
-          <path d="M8.5 12.2L11 14.7L15.8 9.6" stroke="#14d8a5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span class="brand-title">LOCKIN</span>
+        <span class="glyph">&gt;_</span>
+        <span class="brand-title">lockin</span>
         <span class="mode-pill">{mode_tag}</span>
       </div>
       <div class="top-actions">
-        <button class="icon-btn" title="Otwórz logi" onclick="trayAction('open_logs')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-        </button>
-        <button class="icon-btn" title="Ukryj do zasobnika" onclick="trayAction('hide')">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
+        <button id="theme-btn" class="icon-btn" title="Switch theme (OpenCode / Hextech)" onclick="toggleTheme()">OC</button>
+        <button class="icon-btn" title="Open logs" onclick="trayAction('open_logs')">LOG</button>
+        <button class="icon-btn" title="Hide to tray" onclick="trayAction('hide')">✕</button>
       </div>
     </div>
 
     <div class="content">
       <div>
-        <div class="section-label">STAN USŁUGI</div>
+        <div class="section-label">// service_status</div>
         <div class="cards">
-          <div id="card-lcu" class="card gold">
+          <div id="card-lcu" class="card warn">
             <div class="card-left">
-              <div class="card-title">League of Legends (LCU)</div>
-              <div id="sub-lcu" class="card-sub">Szukanie klienta gry...</div>
+              <div class="card-title">League Client (LCU)</div>
+              <div id="sub-lcu" class="card-sub">Scanning LeagueClientUx.exe...</div>
             </div>
-            <span id="st-lcu" class="card-status st-gold">OCZEKUJE</span>
+            <span id="st-lcu" class="card-status st-warn">WAITING</span>
           </div>
 
-          <div id="card-tunnel" class="card muted">
+          <div id="card-tunnel" class="card info">
             <div class="card-left">
-              <div class="card-title">Połączenie HTTPS / PWA</div>
-              <div id="sub-tunnel" class="card-sub">Sprawdzanie...</div>
+              <div class="card-title">HTTPS Tunnel / PWA</div>
+              <div id="sub-tunnel" class="card-sub">Checking...</div>
             </div>
-            <span id="st-tunnel" class="card-status st-muted">LAN</span>
+            <span id="st-tunnel" class="card-status st-info">LAN</span>
           </div>
 
           <div id="card-phase" class="card ok">
             <div class="card-left">
-              <div class="card-title">Status gry</div>
-              <div id="sub-phase" class="card-sub">Synchronizacja na żywo</div>
+              <div class="card-title">Game Phase</div>
+              <div id="sub-phase" class="card-sub">Live WebSocket sync</div>
             </div>
-            <span id="st-phase" class="card-status st-ok">GOTOWY</span>
+            <span id="st-phase" class="card-status st-ok">READY</span>
           </div>
 
-          <div id="card-push" class="card muted">
+          <div id="card-push" class="card">
             <div class="card-left">
-              <div class="card-title">Powiadomienia Push</div>
-              <div id="sub-push" class="card-sub">Zablokowany ekran (Android/iOS)</div>
+              <div class="card-title">Web Push (VAPID)</div>
+              <div id="sub-push" class="card-sub">Locked-screen alerts</div>
             </div>
-            <span id="st-push" class="card-status st-muted">0 URZĄDZEŃ</span>
+            <span id="st-push" class="card-status st-muted">0 SUBS</span>
           </div>
         </div>
       </div>
 
       <div>
-        <div class="section-label">PAROWANIE TELEFONU</div>
+        <div class="section-label">// phone_pairing</div>
         <div class="qr-card">
           <div class="qr-box">{qr_svg}</div>
           <div class="qr-info">
-            <div class="qr-heading">Zeskanuj aparatem</div>
-            <div class="qr-desc">Otwórz link na telefonie i kliknij <strong>Zainstaluj PWA</strong>.</div>
+            <div class="qr-heading">Scan QR on phone</div>
+            <div class="qr-desc">Open link on Android or iOS and tap <strong>Install PWA</strong>.</div>
             <button id="copy-btn" class="copy-btn" onclick="copyPrimaryUrl()">
-              Kopiuj link parowania
+              Copy Pairing URL
             </button>
           </div>
         </div>
       </div>
 
       <div class="meta-row">
-        <span>LockIn v{ver}</span>
-        <button id="autostart-btn" class="link-btn" onclick="toggleAutostart()">Autostart: —</button>
+        <span>lockin v{ver}</span>
+        <button id="autostart-btn" class="link-btn" onclick="toggleAutostart()">autostart: --</button>
       </div>
     </div>
 
     <div class="footer">
       <button class="primary-btn" onclick="trayAction('open_browser')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-          <path d="M12 2.5L20 7.2V16.8L12 21.5L4 16.8V7.2L12 2.5Z" stroke="#14d8a5" stroke-width="2" stroke-linejoin="round"/>
-          <path d="M8.5 12.2L11 14.7L15.8 9.6" stroke="#14d8a5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        Otwórz podgląd aplikacji
+        Open App Preview
       </button>
-      <button class="quit-btn" title="Zakończ LockIn" onclick="trayAction('quit')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
-      </button>
+      <button class="quit-btn" title="Quit LockIn" onclick="trayAction('quit')">⏻</button>
     </div>
   </div>
 
 <script>
   let primaryUrl = {primary_url_json};
+
+  function applyTheme(t) {{
+    document.documentElement.setAttribute('data-theme', t);
+    localStorage.setItem('lockin_theme', t);
+    const btn = document.getElementById('theme-btn');
+    if (btn) btn.textContent = t === 'hextech' ? 'HX' : 'OC';
+  }}
+
+  function toggleTheme() {{
+    const cur = document.documentElement.getAttribute('data-theme') || 'opencode';
+    applyTheme(cur === 'opencode' ? 'hextech' : 'opencode');
+  }}
+
+  applyTheme(localStorage.getItem('lockin_theme') || 'opencode');
 
   async function trayAction(action) {{
     try {{
@@ -527,18 +575,18 @@ pub async fn handle_tray_ui(
 
   function updateAutostartLabel(on) {{
     const el = document.getElementById('autostart-btn');
-    el.textContent = on ? 'Autostart: Włączony ✓' : 'Autostart: Wyłączony';
-    el.style.color = on ? '#14d8a5' : '#8b91a0';
+    el.textContent = on ? 'autostart: [on]' : 'autostart: [off]';
+    el.style.color = on ? 'var(--ok)' : 'var(--fg-muted)';
   }}
 
   async function copyPrimaryUrl() {{
     const btn = document.getElementById('copy-btn');
     try {{
       await navigator.clipboard.writeText(primaryUrl);
-      btn.textContent = 'Skopiowano ✓';
-      setTimeout(() => (btn.textContent = 'Kopiuj link parowania'), 1800);
+      btn.textContent = 'Copied [ok]';
+      setTimeout(() => (btn.textContent = 'Copy Pairing URL'), 1800);
     }} catch {{
-      btn.textContent = 'Błąd kopiowania';
+      btn.textContent = 'Copy failed';
     }}
   }}
 
@@ -555,13 +603,13 @@ pub async fn handle_tray_ui(
       if (s.lcuConnected) {{
         cardLcu.className = 'card ok';
         stLcu.className = 'card-status st-ok';
-        stLcu.textContent = 'DZIAŁA';
-        subLcu.textContent = s.summonerName || 'Klient LoL podłączony';
+        stLcu.textContent = 'ONLINE';
+        subLcu.textContent = s.summonerName || 'LCU attached';
       }} else {{
-        cardLcu.className = 'card gold';
-        stLcu.className = 'card-status st-gold';
-        stLcu.textContent = 'OCZEKUJE';
-        subLcu.textContent = 'Uruchom League of Legends';
+        cardLcu.className = 'card warn';
+        stLcu.className = 'card-status st-warn';
+        stLcu.textContent = 'WAITING';
+        subLcu.textContent = 'Start League of Legends';
       }}
 
       const cardTun = document.getElementById('card-tunnel');
@@ -571,27 +619,26 @@ pub async fn handle_tray_ui(
         cardTun.className = 'card ok';
         stTun.className = 'card-status st-ok';
         stTun.textContent = 'HTTPS';
-        subTun.textContent = 'Cloudflare / Tailscale aktywny';
+        subTun.textContent = 'Cloudflare / Tailscale active';
       }} else {{
-        cardTun.className = 'card gold';
-        stTun.className = 'card-status st-gold';
+        cardTun.className = 'card info';
+        stTun.className = 'card-status st-info';
         stTun.textContent = 'LAN';
-        subTun.textContent = 'Sieć lokalna Wi-Fi';
+        subTun.textContent = 'Local Wi-Fi mode';
       }}
 
-      const stPhase = document.getElementById('st-phase');
-      stPhase.textContent = s.phase;
+      document.getElementById('st-phase').textContent = s.phase;
 
       const cardPush = document.getElementById('card-push');
       const stPush = document.getElementById('st-push');
       if (s.pushSubscriptions > 0) {{
         cardPush.className = 'card ok';
         stPush.className = 'card-status st-ok';
-        stPush.textContent = 'AKTYWNE (' + s.pushSubscriptions + ')';
+        stPush.textContent = 'ACTIVE (' + s.pushSubscriptions + ')';
       }} else {{
-        cardPush.className = 'card muted';
+        cardPush.className = 'card';
         stPush.className = 'card-status st-muted';
-        stPush.textContent = 'BRAK';
+        stPush.textContent = '0 SUBS';
       }}
 
       updateAutostartLabel(s.autostart);

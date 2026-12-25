@@ -3,54 +3,52 @@
   import { pushClient } from '../lib/push.svelte';
 </script>
 
-<section class="rounded-2xl border border-white/[0.08] bg-[#111520] p-4">
+<section class="t-surface t-radius-md p-3.5">
   <div class="flex items-start justify-between gap-3">
     <div class="flex items-start gap-2.5">
       <div
-        class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border {pushClient.subscribed
-          ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
-          : 'border-white/10 bg-[#0b0e16] text-[#c8aa6e]'}"
+        class="t-radius-sm mt-0.5 flex h-8.5 w-8.5 shrink-0 items-center justify-center border"
+        style={pushClient.subscribed
+          ? 'border-color: color-mix(in srgb, var(--success) 45%, transparent); background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success);'
+          : 'border-color: var(--border); background: var(--bg); color: var(--accent);'}
       >
         {#if pushClient.subscribed}
-          <BellRing class="h-4.5 w-4.5" />
+          <BellRing class="h-4 w-4" />
         {:else if !pushClient.isSecure}
-          <Lock class="h-4 w-4 text-slate-400" />
+          <Lock class="h-4 w-4" style="color: var(--fg-muted);" />
         {:else}
-          <Bell class="h-4.5 w-4.5" />
+          <Bell class="h-4 w-4" />
         {/if}
       </div>
 
       <div>
-        <div class="text-xs font-bold tracking-wider text-slate-200 uppercase">
+        <div
+          class="text-[11px] font-bold tracking-wider uppercase"
+          style="color: var(--fg-bright);"
+        >
           Locked-Screen Push
         </div>
         {#if pushClient.subscribed}
-          <p class="mt-0.5 text-[11px] text-emerald-300/90">
-            Active — alerts fire even when your phone screen is locked.
+          <p class="mt-0.5 text-[11px]" style="color: var(--success);">
+            active — alerts fire while screen is locked
           </p>
         {:else if !pushClient.isSecure}
-          <p class="mt-0.5 text-[11px] leading-relaxed text-slate-400">
-            Requires <span class="font-semibold text-slate-200">HTTPS</span> (e.g.
-            <code class="rounded bg-white/10 px-1 py-0.5 text-[10px] text-[#0ac8b9]">
-              tailscale serve --bg 8742
-            </code>
-            or Cloudflare Tunnel). On local HTTP, Wake Lock keeps the screen awake.
+          <p class="mt-0.5 text-[11px] leading-relaxed" style="color: var(--fg-muted);">
+            Requires HTTPS (<code style="color: var(--info);">lockin</code> auto-tunnel). On LAN
+            HTTP, Wake Lock keeps screen awake.
           </p>
         {:else if pushClient.isIos && !pushClient.isStandalone}
-          <p class="mt-0.5 flex items-start gap-1 text-[11px] leading-relaxed text-amber-200/90">
+          <p class="mt-0.5 flex items-start gap-1 text-[11px]" style="color: var(--warning);">
             <Smartphone class="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>
-              On iPhone, tap <strong>Share → Add to Home Screen</strong> and open LockIn from the
-              Home Screen to unlock iOS Push.
-            </span>
+            <span>Add LockIn to Home Screen first to enable iOS Web Push.</span>
           </p>
         {:else if pushClient.supported}
-          <p class="mt-0.5 text-[11px] text-slate-400">
-            Get Ready Check &amp; Your Turn notifications while your phone is locked.
+          <p class="mt-0.5 text-[11px]" style="color: var(--fg-muted);">
+            Get Ready Check &amp; Your Turn notifications while locked.
           </p>
         {:else}
-          <p class="mt-0.5 text-[11px] text-slate-500">
-            Web Push is not supported in this browser.
+          <p class="mt-0.5 text-[11px]" style="color: var(--fg-dim);">
+            Web Push not supported in this browser.
           </p>
         {/if}
       </div>
@@ -62,9 +60,10 @@
         disabled={pushClient.busy}
         onclick={() =>
           pushClient.subscribed ? void pushClient.disable() : void pushClient.enable()}
-        class="shrink-0 rounded-xl px-3 py-2 text-xs font-extrabold transition active:scale-95 disabled:opacity-45 {pushClient.subscribed
-          ? 'border border-white/15 bg-[#0b0e16] text-slate-300'
-          : 'bg-gradient-to-r from-[#0ac8b9] to-[#1fd4a6] text-[#071014]'}"
+        class="t-radius-sm shrink-0 px-3 py-1.5 text-[11px] font-extrabold uppercase transition active:scale-95 disabled:opacity-45"
+        style={pushClient.subscribed
+          ? 'border: 1px solid var(--border-strong); background: var(--bg); color: var(--fg-muted);'
+          : 'background: var(--info); color: #0a0a0a;'}
       >
         {#if pushClient.subscribed}
           <span class="inline-flex items-center gap-1">
@@ -83,10 +82,11 @@
       type="button"
       disabled={pushClient.busy}
       onclick={() => void pushClient.sendTest()}
-      class="mt-3 flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-500/10 text-xs font-bold text-emerald-200 transition active:scale-[0.98] disabled:opacity-45"
+      class="t-radius-sm mt-3 flex h-9 w-full items-center justify-center gap-1.5 border text-[11px] font-bold uppercase transition active:scale-[0.98] disabled:opacity-45"
+      style="border-color: color-mix(in srgb, var(--success) 40%, transparent); background: color-mix(in srgb, var(--success) 10%, transparent); color: var(--success);"
     >
       <Send class="h-3.5 w-3.5" />
-      Send Test Push Notification
+      Send Test Push
     </button>
   {/if}
 </section>

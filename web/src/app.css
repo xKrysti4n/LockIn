@@ -1,13 +1,60 @@
 @import "tailwindcss";
 
-@theme {
-  --color-obsidian: #090b10;
-  --color-panel: #111520;
-  --color-panel-elevated: #171d2c;
-  --color-gold: #c8aa6e;
-  --color-gold-bright: #f0e6d2;
-  --color-hextech: #0ac8b9;
-  --color-crimson: #e84057;
+:root,
+[data-theme='opencode'] {
+  --bg: #0a0a0a;
+  --surface: #141414;
+  --surface-2: #1c1c1c;
+  --surface-header: rgba(10, 10, 10, 0.94);
+  --border: #262626;
+  --border-strong: #3a3a3a;
+  --fg: #eeeeee;
+  --fg-bright: #fdfcfc;
+  --fg-muted: #8a8a8a;
+  --fg-dim: #5c5c5c;
+  --accent: #fab283;
+  --accent-2: #e59969;
+  --accent-fg: #0a0a0a;
+  --info: #56b6c2;
+  --success: #7fd88f;
+  --danger: #e06c75;
+  --warning: #e5c07b;
+  --purple: #9d7cd8;
+  --r-sm: 4px;
+  --r-md: 6px;
+  --r-lg: 8px;
+  --r-pill: 4px;
+  --font-ui: 'JetBrains Mono', 'Berkeley Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: 'JetBrains Mono', 'Berkeley Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --shadow-accent: none;
+}
+
+[data-theme='hextech'] {
+  --bg: #090b10;
+  --surface: #111520;
+  --surface-2: #171d2c;
+  --surface-header: rgba(9, 11, 16, 0.92);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --fg: #f1f5f9;
+  --fg-bright: #f0e6d2;
+  --fg-muted: #94a3b8;
+  --fg-dim: #64748b;
+  --accent: #c8aa6e;
+  --accent-2: #a98648;
+  --accent-fg: #090b10;
+  --info: #0ac8b9;
+  --success: #34d399;
+  --danger: #e84057;
+  --warning: #fbbf24;
+  --purple: #8b80f9;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-pill: 9999px;
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --shadow-accent: 0 8px 24px rgba(200, 170, 110, 0.25);
 }
 
 @layer base {
@@ -16,18 +63,88 @@
   #app {
     height: 100%;
     min-height: 100dvh;
-    background-color: #090b10;
-    color: #f1f5f9;
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-ui);
     overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
-    font-family:
-      'Inter',
-      -apple-system,
-      BlinkMacSystemFont,
-      'Segoe UI',
-      Roboto,
-      sans-serif;
   }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--accent) 30%, transparent);
+    color: var(--fg-bright);
+  }
+}
+
+.t-bg {
+  background-color: var(--bg);
+}
+
+.t-surface {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.t-surface-2 {
+  background-color: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.t-header {
+  background-color: var(--surface-header);
+  border-bottom: 1px solid var(--border);
+}
+
+.t-radius-sm {
+  border-radius: var(--r-sm);
+}
+
+.t-radius-md {
+  border-radius: var(--r-md);
+}
+
+.t-radius-lg {
+  border-radius: var(--r-lg);
+}
+
+.t-radius-pill {
+  border-radius: var(--r-pill);
+}
+
+.t-btn-accent {
+  background-color: var(--accent);
+  color: var(--accent-fg);
+  box-shadow: var(--shadow-accent);
+}
+
+[data-theme='hextech'] .t-btn-accent {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+}
+
+.t-btn-danger {
+  background-color: var(--danger);
+  color: #0a0a0a;
+}
+
+[data-theme='hextech'] .t-btn-danger {
+  color: #ffffff;
+}
+
+.t-btn-success {
+  background-color: var(--success);
+  color: #0a0a0a;
+}
+
+.t-input {
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--fg-bright);
+  border-radius: var(--r-md);
+}
+
+.t-input:focus {
+  border-color: var(--accent);
+  outline: none;
 }
 
 .safe-top {
@@ -50,14 +167,14 @@
 @keyframes pulse-ring {
   0% {
     transform: scale(0.92);
-    opacity: 0.65;
+    opacity: 0.55;
   }
   70% {
-    transform: scale(1.14);
+    transform: scale(1.12);
     opacity: 0;
   }
   100% {
-    transform: scale(1.14);
+    transform: scale(1.12);
     opacity: 0;
   }
 }

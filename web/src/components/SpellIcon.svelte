@@ -24,9 +24,10 @@
 </script>
 
 <div
-  class="relative shrink-0 overflow-hidden rounded-lg bg-[#151b29] {sizeClass} {active
-    ? 'ring-2 ring-[#c8aa6e]'
-    : 'ring-1 ring-white/15'}"
+  style="background: var(--surface-2); box-shadow: 0 0 0 {active
+    ? '2px var(--accent)'
+    : '1px var(--border-strong)'};"
+  class="t-radius-sm relative shrink-0 overflow-hidden {sizeClass}"
 >
   {#if spell && !imgFailed}
     <img
@@ -37,14 +38,18 @@
       class="h-full w-full object-cover"
     />
   {:else}
-    <div class="flex h-full w-full items-center justify-center text-[10px] font-bold text-slate-300">
+    <div
+      class="flex h-full w-full items-center justify-center text-[10px] font-bold"
+      style="color: var(--fg-muted);"
+    >
       {spell?.name?.slice(0, 2).toUpperCase() ?? 'SP'}
     </div>
   {/if}
 
   {#if keyLabel}
     <span
-      class="absolute right-0 bottom-0 rounded-tl-md bg-[#090b10]/90 px-1 py-0.2 text-[9px] font-extrabold leading-tight text-[#f0e6d2]"
+      class="absolute right-0 bottom-0 px-1 text-[9px] font-extrabold leading-tight"
+      style="background: color-mix(in srgb, var(--bg) 92%, transparent); color: var(--accent);"
     >
       {keyLabel}
     </span>

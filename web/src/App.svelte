@@ -9,8 +9,10 @@
   import { pushClient } from './lib/push.svelte';
   import { pwaInstall } from './lib/pwa.svelte';
   import { store } from './lib/store.svelte';
+  import { theme } from './lib/theme.svelte';
 
   onMount(() => {
+    theme.init();
     store.init();
     pwaInstall.init();
     void pushClient.init();
@@ -27,7 +29,7 @@
   const needsPairing = $derived(!store.token || store.connectionStatus === 'unauthorized');
 </script>
 
-<div class="mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col bg-[#090b10]">
+<div class="t-bg mx-auto flex min-h-[100dvh] w-full max-w-lg flex-col">
   <HeaderBar />
 
   {#if needsPairing}
@@ -44,12 +46,12 @@
 
   {#if store.toast}
     <div
-      class="pointer-events-none fixed inset-x-4 top-16 z-50 mx-auto max-w-md rounded-2xl border px-4 py-2.5 text-center text-xs font-semibold shadow-xl backdrop-blur-md {store
-        .toast.kind === 'error'
-        ? 'border-[#e84057]/50 bg-[#2a1017]/95 text-[#ff9aa8]'
+      class="t-radius-md pointer-events-none fixed inset-x-4 top-16 z-50 mx-auto max-w-md border px-4 py-2.5 text-center text-xs font-semibold backdrop-blur-md"
+      style={store.toast.kind === 'error'
+        ? 'border-color: var(--danger); background: color-mix(in srgb, var(--danger) 18%, var(--bg)); color: var(--danger);'
         : store.toast.kind === 'success'
-          ? 'border-emerald-400/50 bg-[#0d241c]/95 text-emerald-200'
-          : 'border-[#c8aa6e]/40 bg-[#151b29]/95 text-[#f0e6d2]'}"
+          ? 'border-color: var(--success); background: color-mix(in srgb, var(--success) 15%, var(--bg)); color: var(--success);'
+          : 'border-color: var(--accent); background: var(--surface); color: var(--fg-bright);'}
     >
       {store.toast.message}
     </div>

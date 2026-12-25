@@ -15,7 +15,6 @@
 
   let activeSlot = $state<'D' | 'F'>('F');
 
-  // Default focused slot to the non-Flash slot based on preference
   $effect(() => {
     if (open) {
       activeSlot = store.flashKey === 'D' ? 'F' : 'D';
@@ -48,7 +47,7 @@
 </script>
 
 {#if open}
-  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/70 backdrop-blur-xs">
+  <div class="fixed inset-0 z-50 flex flex-col justify-end bg-black/75 backdrop-blur-xs">
     <button
       type="button"
       aria-label="Close summoner spells"
@@ -57,17 +56,21 @@
     ></button>
 
     <div
-      class="safe-bottom rounded-t-3xl border-t border-white/12 bg-[#111520] px-4 pt-4 shadow-2xl"
+      class="safe-bottom t-radius-lg border-t px-4 pt-4 shadow-2xl"
+      style="border-color: var(--border-strong); background: var(--surface);"
     >
-      <div class="mb-4 flex items-center justify-between">
+      <div class="mb-3.5 flex items-center justify-between">
         <div>
-          <h2 class="text-base font-bold text-[#f0e6d2]">Summoner Spells</h2>
-          <p class="text-xs text-slate-400">Tap a slot or pick a spell below</p>
+          <h2 class="text-sm font-bold uppercase tracking-wider" style="color: var(--fg-bright);">
+            summoner_spells
+          </h2>
+          <p class="text-[11px]" style="color: var(--fg-muted);">Tap a slot or pick a spell</p>
         </div>
         <button
           type="button"
           onclick={onclose}
-          class="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#181f30] text-slate-300"
+          class="t-surface-2 t-radius-sm flex h-8.5 w-8.5 items-center justify-center"
+          style="color: var(--fg-muted);"
         >
           <X class="h-4 w-4" />
         </button>
@@ -75,42 +78,48 @@
 
       <!-- Flash D / F Preference -->
       <div
-        class="mb-4 flex items-center justify-between rounded-2xl border border-white/[0.08] bg-[#0b0e16] px-3.5 py-2.5"
+        class="t-radius-md mb-3.5 flex items-center justify-between border px-3 py-2"
+        style="border-color: var(--border); background: var(--bg);"
       >
-        <span class="text-xs font-bold tracking-wider text-slate-300 uppercase">
-          Flash Preference
+        <span class="text-[11px] font-bold tracking-wider uppercase" style="color: var(--fg);">
+          Flash Key
         </span>
-        <div class="flex rounded-lg border border-white/10 bg-[#111520] p-0.5">
+        <div
+          class="t-radius-sm flex border p-0.5"
+          style="border-color: var(--border); background: var(--surface);"
+        >
           <button
             type="button"
             onclick={() => store.setFlashKey('D')}
-            class="rounded-md px-3 py-1 text-xs font-extrabold transition {store.flashKey === 'D'
-              ? 'bg-[#c8aa6e] text-[#090b10]'
-              : 'text-slate-400'}"
+            class="t-radius-sm px-2.5 py-1 text-[11px] font-extrabold transition"
+            style={store.flashKey === 'D'
+              ? 'background: var(--accent); color: var(--accent-fg);'
+              : 'color: var(--fg-muted);'}
           >
-            Flash on D
+            Flash D
           </button>
           <button
             type="button"
             onclick={() => store.setFlashKey('F')}
-            class="rounded-md px-3 py-1 text-xs font-extrabold transition {store.flashKey === 'F'
-              ? 'bg-[#c8aa6e] text-[#090b10]'
-              : 'text-slate-400'}"
+            class="t-radius-sm px-2.5 py-1 text-[11px] font-extrabold transition"
+            style={store.flashKey === 'F'
+              ? 'background: var(--accent); color: var(--accent-fg);'
+              : 'color: var(--fg-muted);'}
           >
-            Flash on F
+            Flash F
           </button>
         </div>
       </div>
 
       <!-- Current D & F Slots + Swap -->
-      <div class="mb-4 flex items-center justify-center gap-3">
+      <div class="mb-3.5 flex items-center justify-center gap-2.5">
         <button
           type="button"
           onclick={() => (activeSlot = 'D')}
-          class="flex flex-1 items-center gap-2.5 rounded-2xl border p-2.5 transition {activeSlot ===
-          'D'
-            ? 'border-[#c8aa6e] bg-[#c8aa6e]/12'
-            : 'border-white/10 bg-[#0b0e16]'}"
+          class="t-radius-md flex flex-1 items-center gap-2.5 border p-2.5 transition"
+          style={activeSlot === 'D'
+            ? 'border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg));'
+            : 'border-color: var(--border); background: var(--bg);'}
         >
           <SpellIcon
             spell={spell1}
@@ -120,8 +129,10 @@
             active={activeSlot === 'D'}
           />
           <div class="min-w-0 text-left">
-            <div class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Slot D</div>
-            <div class="truncate text-sm font-bold text-white">{spell1?.name ?? 'Spell 1'}</div>
+            <div class="text-[10px] font-bold uppercase" style="color: var(--fg-dim);">Slot D</div>
+            <div class="truncate text-xs font-bold" style="color: var(--fg-bright);">
+              {spell1?.name ?? 'Spell 1'}
+            </div>
           </div>
         </button>
 
@@ -129,7 +140,8 @@
           type="button"
           onclick={swapSlots}
           title="Swap D and F"
-          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-[#181f30] text-[#f0e6d2] transition active:scale-90"
+          class="t-surface-2 t-radius-sm flex h-10 w-10 shrink-0 items-center justify-center transition active:scale-90"
+          style="color: var(--accent);"
         >
           <ArrowLeftRight class="h-4 w-4" />
         </button>
@@ -137,10 +149,10 @@
         <button
           type="button"
           onclick={() => (activeSlot = 'F')}
-          class="flex flex-1 items-center gap-2.5 rounded-2xl border p-2.5 transition {activeSlot ===
-          'F'
-            ? 'border-[#c8aa6e] bg-[#c8aa6e]/12'
-            : 'border-white/10 bg-[#0b0e16]'}"
+          class="t-radius-md flex flex-1 items-center gap-2.5 border p-2.5 transition"
+          style={activeSlot === 'F'
+            ? 'border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--bg));'
+            : 'border-color: var(--border); background: var(--bg);'}
         >
           <SpellIcon
             spell={spell2}
@@ -150,21 +162,24 @@
             active={activeSlot === 'F'}
           />
           <div class="min-w-0 text-left">
-            <div class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Slot F</div>
-            <div class="truncate text-sm font-bold text-white">{spell2?.name ?? 'Spell 2'}</div>
+            <div class="text-[10px] font-bold uppercase" style="color: var(--fg-dim);">Slot F</div>
+            <div class="truncate text-xs font-bold" style="color: var(--fg-bright);">
+              {spell2?.name ?? 'Spell 2'}
+            </div>
           </div>
         </button>
       </div>
 
       <!-- Available Spells Grid -->
-      <div class="grid grid-cols-5 gap-2 pb-2">
+      <div class="grid grid-cols-5 gap-1.5 pb-2">
         {#each spells as sp (sp.id)}
           <button
             type="button"
             onclick={() => selectSpell(sp.id)}
-            class="flex flex-col items-center gap-1 rounded-xl border p-2 transition active:scale-95 {sp.id === spell1Id || sp.id === spell2Id
-              ? 'border-[#0ac8b9]/50 bg-[#0ac8b9]/12'
-              : 'border-white/[0.07] bg-[#0b0e16]'}"
+            class="t-radius-sm flex flex-col items-center gap-1 border p-1.5 transition active:scale-95"
+            style={sp.id === spell1Id || sp.id === spell2Id
+              ? 'border-color: var(--info); background: color-mix(in srgb, var(--info) 12%, var(--bg));'
+              : 'border-color: var(--border); background: var(--bg);'}
           >
             <SpellIcon
               spell={sp}
@@ -172,7 +187,7 @@
               keyLabel={sp.id === spell1Id ? 'D' : sp.id === spell2Id ? 'F' : undefined}
               size="md"
             />
-            <span class="w-full truncate text-center text-[10px] font-semibold text-slate-200">
+            <span class="w-full truncate text-center text-[10px] font-medium" style="color: var(--fg);">
               {sp.name}
             </span>
           </button>

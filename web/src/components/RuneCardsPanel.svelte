@@ -61,22 +61,30 @@
   const appliedPageName = $derived(store.appState?.champSelect?.appliedRunePageName ?? null);
 </script>
 
-<section class="rounded-3xl border border-white/[0.08] bg-[#111520] p-4">
+<section class="t-surface t-radius-lg p-3.5">
   <div class="mb-3 flex items-center justify-between gap-2">
     <div class="flex items-center gap-1.5">
-      <Sparkles class="h-4 w-4 text-[#c8aa6e]" />
-      <span class="text-xs font-bold tracking-wider text-[#f0e6d2] uppercase">Meta Runes</span>
+      <Sparkles class="h-3.5 w-3.5" style="color: var(--accent);" />
+      <span
+        class="text-[11px] font-bold tracking-wider uppercase"
+        style="color: var(--fg-bright);"
+      >
+        meta_runes
+      </span>
     </div>
 
-    <!-- Role selector pills -->
-    <div class="flex rounded-lg border border-white/10 bg-[#090b10] p-0.5">
+    <div
+      class="t-radius-sm flex border p-0.5"
+      style="border-color: var(--border); background: var(--bg);"
+    >
       {#each roles as r (r.key)}
         <button
           type="button"
           onclick={() => (selectedRole = r.key)}
-          class="rounded-md px-2 py-0.5 text-[10px] font-extrabold transition {selectedRole === r.key
-            ? 'bg-[#c8aa6e] text-[#090b10]'
-            : 'text-slate-400 hover:text-slate-200'}"
+          class="t-radius-sm px-2 py-0.5 text-[10px] font-bold transition"
+          style={selectedRole === r.key
+            ? 'background: var(--accent); color: var(--accent-fg);'
+            : 'color: var(--fg-muted);'}
         >
           {r.label}
         </button>
@@ -86,27 +94,31 @@
 
   {#if loading}
     <div class="space-y-2.5">
-      <div class="h-32 animate-pulse rounded-2xl bg-white/[0.05]"></div>
-      <div class="h-32 animate-pulse rounded-2xl bg-white/[0.04]"></div>
+      <div class="t-radius-md h-32 animate-pulse" style="background: var(--surface-2);"></div>
     </div>
   {:else if builds.length === 0}
-    <div class="rounded-2xl border border-white/[0.06] bg-[#0b0e16] p-4 text-center text-xs text-slate-400">
+    <div
+      class="t-radius-md border p-4 text-center text-xs"
+      style="border-color: var(--border); background: var(--bg); color: var(--fg-muted);"
+    >
       Select a champion to load meta rune pages.
     </div>
   {:else}
-    <div class="space-y-3">
+    <div class="space-y-2.5">
       {#each builds as build (build.id)}
         <div
-          class="rounded-2xl border p-3.5 transition {store.lastAppliedBuildId === build.id
-            ? 'border-emerald-400/50 bg-emerald-500/[0.06]'
-            : 'border-white/[0.08] bg-[#0b0e16]'}"
+          class="t-radius-md border p-3 transition"
+          style={store.lastAppliedBuildId === build.id
+            ? 'border-color: var(--success); background: color-mix(in srgb, var(--success) 7%, var(--bg));'
+            : 'border-color: var(--border); background: var(--bg);'}
         >
-          <!-- Header: Label + Source + WR/PR stats -->
+          <!-- Header -->
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <span class="text-xs font-extrabold text-white">{build.label}</span>
+              <span class="text-xs font-bold" style="color: var(--fg-bright);">{build.label}</span>
               <span
-                class="rounded bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-bold text-slate-300"
+                class="t-radius-sm px-1.5 py-0.5 text-[10px] font-bold"
+                style="background: var(--surface-2); color: var(--fg-muted);"
               >
                 {build.source}
               </span>
@@ -115,22 +127,20 @@
             <div class="flex items-center gap-2 text-[11px] tabular-nums">
               {#if build.winRate !== null}
                 <span
-                  class="font-extrabold {build.winRate >= 50
-                    ? 'text-emerald-300'
-                    : 'text-amber-300'}"
+                  class="font-extrabold"
+                  style="color: {build.winRate >= 50 ? 'var(--success)' : 'var(--warning)'};"
                 >
                   {build.winRate.toFixed(1)}% WR
                 </span>
               {/if}
               {#if build.matches !== null}
-                <span class="text-slate-500">{formatMatchCount(build.matches)} games</span>
+                <span style="color: var(--fg-dim);">{formatMatchCount(build.matches)}</span>
               {/if}
             </div>
           </div>
 
-          <!-- Keystone + Primary + Secondary + Shards -->
+          <!-- Keystone + Trees + Shards -->
           <div class="mt-3 flex items-center gap-3">
-            <!-- Keystone -->
             <div class="flex flex-col items-center gap-1">
               <RuneIcon
                 icon={findRune(store.runeMap, build.selectedPerkIds[0])?.icon}
@@ -139,21 +149,22 @@
                 accent={runeTreeAccent(build.primaryStyleId)}
                 keystone
               />
-              <span class="max-w-16 truncate text-[9px] font-bold text-slate-300">
+              <span
+                class="max-w-16 truncate text-[9px] font-bold"
+                style="color: var(--fg-muted);"
+              >
                 {findRune(store.runeMap, build.selectedPerkIds[0])?.name ?? 'Keystone'}
               </span>
             </div>
 
-            <!-- Primary + Secondary Rows -->
             <div class="min-w-0 flex-1 space-y-2">
-              <!-- Primary sub-runes -->
               <div class="flex items-center gap-1.5">
                 <RuneIcon
                   icon={findRuneTree(store.runeTreeMap, build.primaryStyleId)?.icon}
                   label={findRuneTree(store.runeTreeMap, build.primaryStyleId)?.name ?? 'Primary'}
                   size="xs"
                 />
-                <div class="h-3 w-px bg-white/10"></div>
+                <div class="h-3 w-px" style="background: var(--border-strong);"></div>
                 {#each build.selectedPerkIds.slice(1, 4) as perkId, idx (`p-${build.id}-${idx}`)}
                   <RuneIcon
                     icon={findRune(store.runeMap, perkId)?.icon}
@@ -163,14 +174,13 @@
                 {/each}
               </div>
 
-              <!-- Secondary runes + Shards -->
               <div class="flex flex-wrap items-center gap-1.5">
                 <RuneIcon
                   icon={findRuneTree(store.runeTreeMap, build.subStyleId)?.icon}
                   label={findRuneTree(store.runeTreeMap, build.subStyleId)?.name ?? 'Secondary'}
                   size="xs"
                 />
-                <div class="h-3 w-px bg-white/10"></div>
+                <div class="h-3 w-px" style="background: var(--border-strong);"></div>
                 {#each build.selectedPerkIds.slice(4, 6) as perkId, idx (`s-${build.id}-${idx}`)}
                   <RuneIcon
                     icon={findRune(store.runeMap, perkId)?.icon}
@@ -178,10 +188,11 @@
                     size="sm"
                   />
                 {/each}
-                <div class="h-3 w-px bg-white/10"></div>
+                <div class="h-3 w-px" style="background: var(--border-strong);"></div>
                 {#each build.selectedPerkIds.slice(6, 9) as shardId, idx (`sh-${build.id}-${idx}`)}
                   <span
-                    class="rounded-md border border-white/10 bg-[#141a29] px-1.5 py-0.5 text-[9px] font-bold text-slate-300"
+                    class="t-radius-sm border px-1.5 py-0.5 text-[9px] font-bold"
+                    style="border-color: var(--border); background: var(--surface); color: var(--fg-muted);"
                   >
                     {findShard(store.shardMap, shardId)?.shortLabel ?? `#${shardId}`}
                   </span>
@@ -195,16 +206,19 @@
             type="button"
             disabled={store.busyAction}
             onclick={() => store.applyRunes(championName, build)}
-            class="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-xl text-xs font-black tracking-[0.12em] uppercase transition active:scale-[0.98] disabled:opacity-50 {store.lastAppliedBuildId ===
+            class="t-radius-sm mt-3 flex h-10.5 w-full items-center justify-center gap-2 text-[11px] font-extrabold tracking-[0.12em] uppercase transition active:scale-[0.98] disabled:opacity-50 {store.lastAppliedBuildId ===
               build.id && appliedPageName
-              ? 'border border-emerald-400/45 bg-emerald-500/20 text-emerald-200'
-              : 'bg-gradient-to-r from-[#c8aa6e] to-[#a98648] text-[#090b10] shadow-md shadow-[#c8aa6e]/15'}"
+              ? 'border'
+              : 't-btn-accent'}"
+            style={store.lastAppliedBuildId === build.id && appliedPageName
+              ? 'border-color: var(--success); background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success);'
+              : ''}
           >
             {#if store.lastAppliedBuildId === build.id && appliedPageName}
               <Check class="h-4 w-4 stroke-[3]" />
               Applied ({appliedPageName})
             {:else}
-              <Download class="h-4 w-4 stroke-[2.5]" />
+              <Download class="h-3.5 w-3.5 stroke-[2.5]" />
               1-Tap Import Runes
             {/if}
           </button>

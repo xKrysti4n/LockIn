@@ -24,40 +24,48 @@
 </script>
 
 {#if skins.length > 0}
-  <section class="rounded-3xl border border-white/[0.08] bg-[#111520] p-4">
-    <div class="mb-3 flex items-center justify-between gap-2">
+  <section class="t-surface t-radius-lg p-3.5">
+    <div class="mb-2.5 flex items-center justify-between gap-2">
       <div class="flex items-center gap-1.5">
-        <Palette class="h-4 w-4 text-[#0ac8b9]" />
-        <span class="text-xs font-bold tracking-wider text-[#f0e6d2] uppercase">Skins</span>
-        <span class="text-[11px] font-semibold text-slate-500">({ownedCount} owned)</span>
+        <Palette class="h-3.5 w-3.5" style="color: var(--info);" />
+        <span
+          class="text-[11px] font-bold tracking-wider uppercase"
+          style="color: var(--fg-bright);"
+        >
+          skins
+        </span>
+        <span class="text-[10px] font-semibold" style="color: var(--fg-dim);">
+          ({ownedCount} owned)
+        </span>
       </div>
 
       {#if skins.length > ownedCount}
         <button
           type="button"
           onclick={() => (ownedOnly = !ownedOnly)}
-          class="rounded-lg border px-2.5 py-1 text-[10px] font-bold transition {ownedOnly
-            ? 'border-[#0ac8b9]/50 bg-[#0ac8b9]/15 text-[#6ceee3]'
-            : 'border-white/10 bg-[#090b10] text-slate-400'}"
+          class="t-radius-sm border px-2 py-0.5 text-[10px] font-bold transition"
+          style={ownedOnly
+            ? 'border-color: var(--info); background: color-mix(in srgb, var(--info) 14%, transparent); color: var(--info);'
+            : 'border-color: var(--border); background: var(--bg); color: var(--fg-muted);'}
         >
           {ownedOnly ? 'Owned Only' : 'All Skins'}
         </button>
       {/if}
     </div>
 
-    <div class="no-scrollbar -mx-1 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-1">
+    <div class="no-scrollbar -mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-1">
       {#each visibleSkins as skin (skin.id)}
         <button
           type="button"
           onclick={() => handleSelect(skin)}
-          class="group relative w-44 shrink-0 snap-start overflow-hidden rounded-2xl border text-left transition active:scale-[0.97] {skin.id ===
-          selectedSkinId
-            ? 'border-[#c8aa6e] ring-2 ring-[#c8aa6e]/50'
-            : skin.owned
-              ? 'border-white/10'
-              : 'border-white/[0.06] opacity-60'}"
+          style={skin.id === selectedSkinId
+            ? 'border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent);'
+            : 'border-color: var(--border);'}
+          class="t-radius-md group relative w-44 shrink-0 snap-start overflow-hidden border text-left transition active:scale-[0.97] {skin.owned
+            ? ''
+            : 'opacity-55'}"
         >
-          <div class="relative aspect-[16/10] w-full bg-[#090b10]">
+          <div class="relative aspect-[16/10] w-full" style="background: var(--bg);">
             {#if skin.splashUrl}
               <img
                 src={skin.splashUrl}
@@ -70,26 +78,27 @@
               />
             {/if}
             <div
-              class="absolute inset-0 bg-gradient-to-t from-[#090b10] via-[#090b10]/20 to-transparent"
+              class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent"
             ></div>
 
             {#if skin.id === selectedSkinId}
               <span
-                class="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-[#c8aa6e] px-2 py-0.5 text-[9px] font-black tracking-wider text-[#090b10] uppercase shadow"
+                class="t-radius-sm absolute top-1.5 right-1.5 inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider uppercase"
+                style="background: var(--accent); color: var(--accent-fg);"
               >
                 <Check class="h-2.5 w-2.5 stroke-[3]" />
                 Equipped
               </span>
             {:else if !skin.owned}
               <span
-                class="absolute top-2 right-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-slate-300"
+                class="t-radius-sm absolute top-1.5 right-1.5 inline-flex h-5.5 w-5.5 items-center justify-center bg-black/75 text-slate-300"
               >
                 <Lock class="h-3 w-3" />
               </span>
             {/if}
 
-            <div class="absolute inset-x-2.5 bottom-2">
-              <div class="truncate text-xs font-bold text-white drop-shadow">{skin.name}</div>
+            <div class="absolute inset-x-2 bottom-1.5">
+              <div class="truncate text-[11px] font-bold text-white drop-shadow">{skin.name}</div>
             </div>
           </div>
         </button>

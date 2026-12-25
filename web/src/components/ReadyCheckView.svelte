@@ -13,17 +13,21 @@
   const dashOffset = $derived(circumference * (1 - progress));
 </script>
 
-<main
-  class="flex flex-1 flex-col items-center justify-between bg-[radial-gradient(circle_at_top,rgba(200,170,110,0.16),transparent_55%)] px-5 pt-6 pb-8 safe-bottom"
->
+<main class="safe-bottom flex flex-1 flex-col items-center justify-between px-5 pt-6 pb-8">
   <div class="text-center">
     <div
-      class="inline-flex items-center gap-2 rounded-full border border-[#c8aa6e]/40 bg-[#c8aa6e]/12 px-3.5 py-1 text-xs font-extrabold tracking-[0.2em] text-[#f0e6d2] uppercase"
+      class="t-radius-pill inline-flex items-center gap-2 border px-3 py-1 text-[11px] font-bold tracking-[0.18em] uppercase"
+      style="border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);"
     >
-      <span class="h-2 w-2 animate-ping rounded-full bg-[#c8aa6e]"></span>
-      Match Found
+      <span
+        class="h-1.5 w-1.5 animate-ping rounded-full"
+        style="background: var(--accent);"
+      ></span>
+      match_found
     </div>
-    <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-white">Ready Check</h1>
+    <h1 class="mt-3 text-2xl font-extrabold tracking-tight" style="color: var(--fg-bright);">
+      Ready Check
+    </h1>
   </div>
 
   <!-- Circular Countdown Ring -->
@@ -33,8 +37,8 @@
         cx="105"
         cy="105"
         r={radius}
-        stroke="rgba(255,255,255,0.08)"
-        stroke-width="10"
+        stroke="var(--border)"
+        stroke-width="8"
         fill="none"
       />
       <circle
@@ -42,14 +46,14 @@
         cy="105"
         r={radius}
         stroke={response === 'Accepted'
-          ? '#34d399'
+          ? 'var(--success)'
           : response === 'Declined'
-            ? '#e84057'
+            ? 'var(--danger)'
             : remaining <= 3.5
-              ? '#e84057'
-              : '#c8aa6e'}
-        stroke-width="10"
-        stroke-linecap="round"
+              ? 'var(--danger)'
+              : 'var(--accent)'}
+        stroke-width="8"
+        stroke-linecap="butt"
         fill="none"
         stroke-dasharray={circumference}
         stroke-dashoffset={dashOffset}
@@ -60,55 +64,68 @@
     <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
       {#if response === 'Accepted'}
         <div
-          class="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-300"
+          class="t-radius-md flex h-12 w-12 items-center justify-center border"
+          style="border-color: var(--success); background: color-mix(in srgb, var(--success) 15%, transparent); color: var(--success);"
         >
-          <Check class="h-8 w-8 stroke-[3]" />
+          <Check class="h-7 w-7 stroke-[2.8]" />
         </div>
-        <span class="mt-2 text-sm font-extrabold tracking-widest text-emerald-300 uppercase">
+        <span
+          class="mt-2 text-xs font-extrabold tracking-widest uppercase"
+          style="color: var(--success);"
+        >
           Accepted
         </span>
-        <span class="mt-0.5 text-xs text-slate-400">Waiting for others…</span>
+        <span class="mt-0.5 text-[11px]" style="color: var(--fg-muted);">
+          waiting for players...
+        </span>
       {:else if response === 'Declined'}
         <div
-          class="flex h-14 w-14 items-center justify-center rounded-full bg-[#e84057]/20 text-[#ff7386]"
+          class="t-radius-md flex h-12 w-12 items-center justify-center border"
+          style="border-color: var(--danger); background: color-mix(in srgb, var(--danger) 15%, transparent); color: var(--danger);"
         >
-          <X class="h-8 w-8 stroke-[3]" />
+          <X class="h-7 w-7 stroke-[2.8]" />
         </div>
-        <span class="mt-2 text-sm font-extrabold tracking-widest text-[#ff7386] uppercase">
+        <span
+          class="mt-2 text-xs font-extrabold tracking-widest uppercase"
+          style="color: var(--danger);"
+        >
           Declined
         </span>
       {:else}
         <span
-          class="font-mono text-5xl font-black tracking-tight tabular-nums {remaining <= 3.5
-            ? 'text-[#ff6479]'
-            : 'text-[#f0e6d2]'}"
+          class="text-5xl font-black tracking-tight tabular-nums"
+          style="color: {remaining <= 3.5 ? 'var(--danger)' : 'var(--fg-bright)'};"
         >
           {Math.ceil(remaining)}
         </span>
-        <span class="mt-1 text-xs font-semibold tracking-widest text-slate-400 uppercase">
-          Seconds left
+        <span
+          class="mt-1 text-[11px] font-semibold tracking-widest uppercase"
+          style="color: var(--fg-muted);"
+        >
+          sec left
         </span>
       {/if}
     </div>
   </div>
 
   <!-- One-Handed Thumb Action Zone -->
-  <div class="w-full max-w-sm space-y-3">
+  <div class="w-full max-w-sm space-y-2.5">
     <button
       type="button"
       disabled={response !== 'None' || store.busyAction}
       onclick={() => store.acceptReadyCheck()}
-      class="flex h-16 w-full items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#0ac8b9] via-[#1fd4a6] to-[#c8aa6e] text-lg font-black tracking-[0.15em] text-[#071014] uppercase shadow-[0_10px_35px_rgba(10,200,185,0.35)] transition active:scale-[0.97] disabled:opacity-45"
+      class="t-radius-md t-btn-success flex h-15 w-full items-center justify-center gap-2.5 text-base font-extrabold tracking-[0.14em] uppercase transition active:scale-[0.98] disabled:opacity-45"
     >
-      <Check class="h-6 w-6 stroke-[3]" />
-      {response === 'Accepted' ? 'Accepted' : 'Accept'}
+      <Check class="h-5 w-5 stroke-[3]" />
+      {response === 'Accepted' ? 'Accepted' : 'Accept Match'}
     </button>
 
     <button
       type="button"
       disabled={response !== 'None' || store.busyAction}
       onclick={() => store.declineReadyCheck()}
-      class="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-[#e84057]/35 bg-[#e84057]/10 text-sm font-bold tracking-[0.14em] text-[#ff8796] uppercase transition active:scale-[0.98] disabled:opacity-35"
+      class="t-radius-md flex h-12 w-full items-center justify-center gap-2 border text-xs font-bold tracking-[0.14em] uppercase transition active:scale-[0.98] disabled:opacity-35"
+      style="border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: color-mix(in srgb, var(--danger) 10%, transparent); color: var(--danger);"
     >
       <X class="h-4 w-4 stroke-[2.5]" />
       Decline
