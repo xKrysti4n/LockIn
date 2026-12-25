@@ -130,18 +130,25 @@ impl RuneEngine {
             patches_to_try.push(prev);
         }
 
+        let is_aram = role == "aram";
+        let queue_slug = if is_aram {
+            "normal_aram"
+        } else {
+            "ranked_solo_5x5"
+        };
         let ugg_role_key = match role {
             "jungle" => "1",
             "utility" => "2",
             "bottom" => "3",
             "top" => "4",
             "middle" => "5",
+            "aram" => "6",
             _ => "5",
         };
 
         for p_slug in patches_to_try {
             let url = format!(
-                "https://stats2.u.gg/lol/1.5/overview/{p_slug}/ranked_solo_5x5/{champion_id}/1.5.0.json"
+                "https://stats2.u.gg/lol/1.5/overview/{p_slug}/{queue_slug}/{champion_id}/1.5.0.json"
             );
             let Ok(resp) = self.http.get(&url).send().await else {
                 continue;
@@ -349,17 +356,18 @@ async fn fetch_lcu_recommended(
     role: &str,
     patch: &str,
 ) -> Result<Vec<RuneBuild>, String> {
-    let lcu_pos = match role {
-        "top" => "TOP",
-        "jungle" => "JUNGLE",
-        "middle" => "MIDDLE",
-        "bottom" => "BOTTOM",
-        "utility" => "UTILITY",
-        _ => "MIDDLE",
+    let (lcu_pos, map_id) = match role {
+        "top" => ("TOP", 11),
+        "jungle" => ("JUNGLE", 11),
+        "middle" => ("MIDDLE", 11),
+        "bottom" => ("BOTTOM", 11),
+        "utility" => ("UTILITY", 11),
+        "aram" => ("NONE", 12),
+        _ => ("MIDDLE", 11),
     };
 
     let path = format!(
-        "/lol-perks/v1/recommended-pages/champion/{champion_id}/position/{lcu_pos}/map/11"
+        "/lol-perks/v1/recommended-pages/champion/{champion_id}/position/{lcu_pos}/map/{map_id}"
     );
     let val = lcu.get_json(&path).await?;
     let Some(arr) = val.as_array() else {
@@ -430,6 +438,7 @@ pub fn normalize_role(raw: &str) -> String {
         "middle" | "mid" => "middle".into(),
         "bottom" | "bot" | "adc" => "bottom".into(),
         "utility" | "support" | "sup" => "utility".into(),
+        "aram" => "aram".into(),
         _ => "middle".into(),
     }
 }

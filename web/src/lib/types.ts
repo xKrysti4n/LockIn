@@ -136,6 +136,12 @@ export interface SkinInfo {
   isChroma: boolean;
 }
 
+export interface TradeOffer {
+  id: number;
+  cellId: number;
+  state: string;
+}
+
 export interface ChampSelectState {
   phase: string;
   timer: ChampSelectTimer;
@@ -152,6 +158,10 @@ export interface ChampSelectState {
   appliedRunePageName: string | null;
   hasSimultaneousBans: boolean;
   isSpectating: boolean;
+  benchEnabled: boolean;
+  rerollsRemaining: number;
+  benchChampions: number[];
+  trades: TradeOffer[];
 }
 
 export interface MasteryEntry {

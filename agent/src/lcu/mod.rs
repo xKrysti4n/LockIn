@@ -92,6 +92,7 @@ fn build_lcu_tls_connector() -> Connector {
 struct SessionCache {
     local_summoner_id: i64,
     local_chat_id: String,
+    last_local_champion_id: i64,
     pickable_ids: Vec<i64>,
     bannable_ids: Vec<i64>,
     available_skins: Vec<SkinInfo>,
@@ -103,6 +104,7 @@ impl SessionCache {
         Self {
             local_summoner_id: 0,
             local_chat_id: String::new(),
+            last_local_champion_id: 0,
             pickable_ids: Vec::new(),
             bannable_ids: Vec::new(),
             available_skins: Vec::new(),
@@ -111,6 +113,7 @@ impl SessionCache {
     }
 
     fn reset_champ_select(&mut self) {
+        self.last_local_champion_id = 0;
         self.available_skins.clear();
         self.applied_rune_page_name = None;
     }
@@ -530,7 +533,13 @@ async fn handle_wamp_message(
                         .find(|s| s.is_local_player)
                         .map(|s| s.champion_id)
                         .unwrap_or(0);
-                    if local_champ > 0 && cs.available_skins.is_empty() {
+                    let champ_changed = local_champ > 0 && local_champ != cache.last_local_champion_id;
+                    if champ_changed {
+                        cache.last_local_champion_id = local_champ;
+                        cache.applied_rune_page_name = None;
+                        cs.applied_rune_page_name = None;
+                    }
+                    if local_champ > 0 && (champ_changed || cs.available_skins.is_empty()) {
                         if let Ok(v) = rest
                             .get_json("/lol-champ-select/v1/skin-carousel-skins")
                             .await
@@ -698,6 +707,25 @@ async fn handle_live_command(
             Ok(())
         }
         ClientCommand::SelectSkin { skin_id, .. } => rest.set_my_skin(skin_id).await,
+        ClientCommand::RerollChampion { .. } => rest.reroll_champion().await,
+        ClientCommand::SwapBenchChampion { champion_id, .. } => {
+            rest.swap_bench_champion(champion_id).await
+        }
+        ClientCommand::RequestTrade { trade_id, .. } => rest.request_trade(trade_id).await,
+        ClientCommand::AcceptTrade { trade_id, .. } => rest.accept_trade(trade_id).await,
+        ClientCommand::DeclineTrade { trade_id, .. } => {
+            let is_sent = state
+                .champ_select
+                .as_ref()
+                .and_then(|cs| cs.trades.iter().find(|t| t.id == trade_id))
+                .map(|t| t.state == "SENT")
+                .unwrap_or(false);
+            if is_sent {
+                rest.cancel_trade(trade_id).await
+            } else {
+                rest.decline_trade(trade_id).await
+            }
+        }
         ClientCommand::MockAction { .. } => {
             Err("Mock controls are only available when running with --mock".into())
         }

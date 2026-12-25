@@ -3,7 +3,7 @@ use crate::state::{
     default_game_queues, now_epoch_ms, parse_iso8601_ms, sort_conversations, ChampAction,
     ChampSelectState, ChampSelectTimer, ChatConversation, ChatMessage, FriendInfo, GameQueueInfo,
     LobbyInvitation, LobbyMember, LobbyState, MasteryEntry, QueueState, ReadyCheckState,
-    ReceivedInvite, SkinInfo, TeamSlot, MAX_CHAT_MESSAGES,
+    ReceivedInvite, SkinInfo, TeamSlot, TradeOffer, MAX_CHAT_MESSAGES,
 };
 use serde_json::Value;
 
@@ -733,6 +733,47 @@ pub fn parse_champ_select(
         })
         .cloned();
 
+    let bench_enabled = val
+        .get("benchEnabled")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let rerolls_remaining = val
+        .get("rerollsRemaining")
+        .and_then(Value::as_i64)
+        .unwrap_or(0) as i32;
+    let bench_champions: Vec<i64> = val
+        .get("benchChampions")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|item| {
+                    item.get("championId")
+                        .and_then(Value::as_i64)
+                        .or_else(|| item.as_i64())
+                })
+                .filter(|&id| id > 0)
+                .collect()
+        })
+        .unwrap_or_default();
+    let trades: Vec<TradeOffer> = val
+        .get("trades")
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|t| {
+                    let id = t.get("id").and_then(Value::as_i64)?;
+                    let cell_id = t.get("cellId").and_then(Value::as_i64)?;
+                    let state = t
+                        .get("state")
+                        .and_then(Value::as_str)
+                        .unwrap_or("INVALID")
+                        .to_string();
+                    Some(TradeOffer { id, cell_id, state })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+
     let parse_team = |key: &str, is_ally: bool| -> Vec<TeamSlot> {
         val.get(key)
             .and_then(Value::as_array)
@@ -809,7 +850,7 @@ pub fn parse_champ_select(
                             is_acting_now: active_for_cell.is_some(),
                             current_action_type: active_for_cell.map(|a| a.action_type.clone()),
                             has_locked_in: pick_completed
-                                || (champion_id > 0 && phase == "FINALIZATION"),
+                                || (champion_id > 0 && (phase == "FINALIZATION" || bench_enabled)),
                         }
                     })
                     .collect()
@@ -874,5 +915,9 @@ pub fn parse_champ_select(
         applied_rune_page_name,
         has_simultaneous_bans,
         is_spectating,
+        bench_enabled,
+        rerolls_remaining,
+        bench_champions,
+        trades,
     })
 }

@@ -8,10 +8,11 @@
     open: boolean;
     spell1Id: number;
     spell2Id: number;
+    isAram?: boolean;
     onclose: () => void;
   }
 
-  let { open, spell1Id, spell2Id, onclose }: Props = $props();
+  let { open, spell1Id, spell2Id, isAram = false, onclose }: Props = $props();
 
   let activeSlot = $state<'D' | 'F'>('F');
 
@@ -23,7 +24,14 @@
 
   const spell1 = $derived(findSpell(store.spellMap, spell1Id));
   const spell2 = $derived(findSpell(store.spellMap, spell2Id));
-  const spells = $derived(store.catalog?.spells ?? []);
+  const ARAM_SPELL_ORDER = [4, 32, 13, 21, 7, 3, 6, 14, 1];
+  const spells = $derived.by(() => {
+    const all = store.catalog?.spells ?? [];
+    if (!isAram) return all.filter((s) => s.id !== 32 && s.id !== 13);
+    return all
+      .filter((s) => ARAM_SPELL_ORDER.includes(s.id))
+      .sort((a, b) => ARAM_SPELL_ORDER.indexOf(a.id) - ARAM_SPELL_ORDER.indexOf(b.id));
+  });
 
   function selectSpell(id: number) {
     if (activeSlot === 'D') {

@@ -311,6 +311,46 @@ impl LcuRestClient {
         .await
     }
 
+    pub async fn reroll_champion(&self) -> Result<(), String> {
+        self.post_empty("/lol-champ-select/v1/session/my-selection/reroll")
+            .await
+    }
+
+    pub async fn swap_bench_champion(&self, champion_id: i64) -> Result<(), String> {
+        self.post_empty(&format!(
+            "/lol-champ-select/v1/session/bench/swap/{champion_id}"
+        ))
+        .await
+    }
+
+    pub async fn request_trade(&self, trade_id: i64) -> Result<(), String> {
+        self.post_empty(&format!(
+            "/lol-champ-select/v1/session/trades/{trade_id}/request"
+        ))
+        .await
+    }
+
+    pub async fn accept_trade(&self, trade_id: i64) -> Result<(), String> {
+        self.post_empty(&format!(
+            "/lol-champ-select/v1/session/trades/{trade_id}/accept"
+        ))
+        .await
+    }
+
+    pub async fn decline_trade(&self, trade_id: i64) -> Result<(), String> {
+        self.post_empty(&format!(
+            "/lol-champ-select/v1/session/trades/{trade_id}/decline"
+        ))
+        .await
+    }
+
+    pub async fn cancel_trade(&self, trade_id: i64) -> Result<(), String> {
+        self.post_empty(&format!(
+            "/lol-champ-select/v1/session/trades/{trade_id}/cancel"
+        ))
+        .await
+    }
+
     /// Creates or replaces a `LockIn:` editable rune page and selects it as active.
     pub async fn import_rune_page(
         &self,

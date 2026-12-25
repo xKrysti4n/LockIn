@@ -1,9 +1,11 @@
 <script lang="ts">
   import {
+    ArrowLeftRight,
     Ban,
     Check,
     ChevronDown,
     ChevronUp,
+    Dices,
     Lock,
     Search,
     Sparkles,
@@ -32,19 +34,38 @@
   let selectedLocalChampId = $state<number>(0);
 
   const cs = $derived(store.appState?.champSelect);
+  const isAram = $derived(Boolean(cs?.benchEnabled));
   const localSlot = $derived(cs?.myTeam.find((s) => s.isLocalPlayer));
   const localAction = $derived(cs?.localAction ?? null);
+  const tradeByCell = $derived(new Map((cs?.trades ?? []).map((t) => [t.cellId, t])));
+  const incomingTrade = $derived(
+    (cs?.trades ?? []).find((t) => t.state === 'RECEIVED') ?? null
+  );
+  const incomingTradeSlot = $derived(
+    incomingTrade ? (cs?.myTeam.find((s) => s.cellId === incomingTrade.cellId) ?? null) : null
+  );
+  const ARAM_SPELL_ORDER = [4, 32, 13, 21, 7, 3, 6, 14, 1];
+  const quickSpells = $derived.by(() => {
+    const all = store.catalog?.spells ?? [];
+    if (isAram) {
+      return all
+        .filter((s) => ARAM_SPELL_ORDER.includes(s.id))
+        .sort((a, b) => ARAM_SPELL_ORDER.indexOf(a.id) - ARAM_SPELL_ORDER.indexOf(b.id));
+    }
+    return all.filter((s) => s.id !== 32 && s.id !== 13).slice(0, 10);
+  });
   const isBanTurn = $derived(
-    Boolean(localAction && localAction.type === 'ban' && !localAction.completed)
+    !isAram && Boolean(localAction && localAction.type === 'ban' && !localAction.completed)
   );
   const isPickTurn = $derived(
-    Boolean(localAction && localAction.type === 'pick' && !localAction.completed)
+    !isAram && Boolean(localAction && localAction.type === 'pick' && !localAction.completed)
   );
   const isMyTurnNow = $derived(
-    Boolean(localAction && localAction.isInProgress && !localAction.completed)
+    !isAram && Boolean(localAction && localAction.isInProgress && !localAction.completed)
   );
   const isFinalization = $derived(
-    cs?.phase === 'FINALIZATION' ||
+    isAram ||
+      cs?.phase === 'FINALIZATION' ||
       cs?.phase === 'GAME_STARTING' ||
       (!isBanTurn && !isPickTurn && Boolean(localSlot?.hasLockedIn))
   );
@@ -142,6 +163,7 @@
   const spell2 = $derived(localSlot ? findSpell(store.spellMap, localSlot.spell2Id) : undefined);
 
   const phaseBanner = $derived.by(() => {
+    if (isAram) return { label: 'ARAM · HOWLING ABYSS', colorVar: 'var(--info)' };
     if (isFinalization) return { label: 'FINALIZATION', colorVar: 'var(--success)' };
     if (isBanTurn && isMyTurnNow) return { label: 'BAN A CHAMPION', colorVar: 'var(--danger)' };
     if (isPickTurn && isMyTurnNow) return { label: 'YOUR TURN TO PICK', colorVar: 'var(--accent)' };
@@ -289,7 +311,7 @@
           class="t-radius-md mt-2.5 space-y-2.5 border p-3"
           style="border-color: var(--border); background: var(--bg);"
         >
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid {cs.theirTeam.length > 0 ? 'grid-cols-2' : 'grid-cols-1'} gap-3">
             <div class="space-y-1.5">
               <div
                 class="text-[10px] font-bold tracking-wider uppercase"
@@ -318,42 +340,76 @@
                       {slot.isLocalPlayer ? 'You' : slot.summonerName}
                     </div>
                     <div class="truncate text-[10px]" style="color: var(--fg-muted);">
-                      {formatRole(slot.assignedPosition)} · {findChampion(
+                      {#if slot.assignedPosition}{formatRole(slot.assignedPosition)} · {/if}{findChampion(
                         store.championMap,
                         slot.championId || slot.championPickIntent
                       )?.name ?? (slot.isActingNow ? 'picking...' : '-')}
                     </div>
                   </div>
+                  {#if !slot.isLocalPlayer && tradeByCell.get(slot.cellId)?.state === 'AVAILABLE'}
+                    <button
+                      type="button"
+                      onclick={() => {
+                        const t = tradeByCell.get(slot.cellId);
+                        if (t) {
+                          store.requestTrade(
+                            t.id,
+                            findChampion(store.championMap, slot.championId)?.name ?? 'ally'
+                          );
+                        }
+                      }}
+                      title="Request champion swap"
+                      class="t-surface-2 t-radius-sm inline-flex shrink-0 items-center gap-1 px-2 py-1 text-[10px] font-bold active:scale-95"
+                      style="color: var(--accent);"
+                    >
+                      <ArrowLeftRight class="h-3 w-3" />
+                      Swap
+                    </button>
+                  {:else if !slot.isLocalPlayer && tradeByCell.get(slot.cellId)?.state === 'SENT'}
+                    <button
+                      type="button"
+                      onclick={() => {
+                        const t = tradeByCell.get(slot.cellId);
+                        if (t) store.declineTrade(t.id);
+                      }}
+                      class="t-surface-2 t-radius-sm shrink-0 px-2 py-1 text-[10px] font-bold"
+                      style="color: var(--fg-muted);"
+                    >
+                      Cancel
+                    </button>
+                  {/if}
                 </div>
               {/each}
             </div>
 
-            <div class="space-y-1.5">
-              <div
-                class="text-right text-[10px] font-bold tracking-wider uppercase"
-                style="color: var(--danger);"
-              >
-                enemy_team
-              </div>
-              {#each cs.theirTeam as slot (slot.cellId)}
-                <div class="flex flex-row-reverse items-center gap-2 px-1.5 py-1">
-                  <ChampAvatar
-                    champion={findChampion(store.championMap, slot.championId)}
-                    version={store.ddragonVersion}
-                    size="xs"
-                  />
-                  <div class="min-w-0 flex-1 text-right">
-                    <div class="truncate text-[11px] font-semibold" style="color: var(--fg);">
-                      {slot.summonerName}
-                    </div>
-                    <div class="truncate text-[10px]" style="color: var(--fg-muted);">
-                      {findChampion(store.championMap, slot.championId)?.name ??
-                        (slot.isActingNow ? 'picking...' : '-')} · {formatRole(slot.assignedPosition)}
+            {#if cs.theirTeam.length > 0}
+              <div class="space-y-1.5">
+                <div
+                  class="text-right text-[10px] font-bold tracking-wider uppercase"
+                  style="color: var(--danger);"
+                >
+                  enemy_team
+                </div>
+                {#each cs.theirTeam as slot (slot.cellId)}
+                  <div class="flex flex-row-reverse items-center gap-2 px-1.5 py-1">
+                    <ChampAvatar
+                      champion={findChampion(store.championMap, slot.championId)}
+                      version={store.ddragonVersion}
+                      size="xs"
+                    />
+                    <div class="min-w-0 flex-1 text-right">
+                      <div class="truncate text-[11px] font-semibold" style="color: var(--fg);">
+                        {slot.summonerName}
+                      </div>
+                      <div class="truncate text-[10px]" style="color: var(--fg-muted);">
+                        {findChampion(store.championMap, slot.championId)?.name ??
+                          (slot.isActingNow ? 'picking...' : '-')} · {formatRole(slot.assignedPosition)}
+                      </div>
                     </div>
                   </div>
-                </div>
-              {/each}
-            </div>
+                {/each}
+              </div>
+            {/if}
           </div>
 
           {#if cs.myBans.length > 0 || cs.theirBans.length > 0}
@@ -394,8 +450,126 @@
     </section>
 
     {#if isFinalization}
-      <!-- FINALIZATION VIEW -->
+      <!-- FINALIZATION / ARAM VIEW -->
       <main class="flex flex-1 flex-col gap-3.5 px-4 pt-4 pb-24">
+        {#if incomingTrade}
+          <!-- Incoming Champion Swap Request -->
+          <div
+            class="t-radius-md flex items-center justify-between gap-2.5 border px-3 py-2.5"
+            style="border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface));"
+          >
+            <div class="flex min-w-0 items-center gap-2.5">
+              <ChampAvatar
+                champion={findChampion(store.championMap, incomingTradeSlot?.championId ?? 0)}
+                version={store.ddragonVersion}
+                size="sm"
+                ring="gold"
+              />
+              <div class="min-w-0">
+                <div
+                  class="text-[10px] font-bold tracking-wider uppercase"
+                  style="color: var(--accent);"
+                >
+                  swap_request
+                </div>
+                <div class="truncate text-xs font-semibold" style="color: var(--fg-bright);">
+                  {incomingTradeSlot?.summonerName ?? 'Ally'} · {findChampion(
+                    store.championMap,
+                    incomingTradeSlot?.championId ?? 0
+                  )?.name ?? 'Champion'}
+                </div>
+              </div>
+            </div>
+            <div class="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onclick={() => store.declineTrade(incomingTrade.id)}
+                class="t-surface-2 t-radius-sm flex h-8.5 w-8.5 items-center justify-center active:scale-95"
+                style="color: var(--danger);"
+              >
+                <X class="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onclick={() => store.acceptTrade(incomingTrade.id)}
+                class="t-btn-accent t-radius-sm inline-flex h-8.5 items-center gap-1 px-2.5 text-[11px] font-extrabold uppercase active:scale-95"
+              >
+                <Check class="h-3.5 w-3.5" />
+                Swap
+              </button>
+            </div>
+          </div>
+        {/if}
+
+        {#if isAram}
+          <!-- ARAM Bench & Reroll Card -->
+          <div
+            class="t-surface t-radius-lg p-3.5"
+            style="border-color: color-mix(in srgb, var(--info) 40%, transparent);"
+          >
+            <div class="mb-2.5 flex items-center justify-between gap-2">
+              <div>
+                <div
+                  class="text-[11px] font-bold tracking-wider uppercase"
+                  style="color: var(--info);"
+                >
+                  aram_bench
+                </div>
+                <div class="text-[10px]" style="color: var(--fg-muted);">
+                  Tap a champion to swap · or reroll
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={cs.rerollsRemaining <= 0 || store.busyAction}
+                onclick={() => store.rerollChampion()}
+                class="t-btn-accent t-radius-sm inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-extrabold uppercase transition active:scale-95 disabled:opacity-35"
+              >
+                <Dices class="h-3.5 w-3.5" />
+                Reroll ({cs.rerollsRemaining})
+              </button>
+            </div>
+
+            {#if cs.benchChampions.length > 0}
+              <div class="flex gap-2 overflow-x-auto pb-1">
+                {#each cs.benchChampions as cid, idx (`bench-${cid}-${idx}`)}
+                  <button
+                    type="button"
+                    disabled={store.busyAction}
+                    onclick={() =>
+                      store.swapBenchChampion(
+                        cid,
+                        findChampion(store.championMap, cid)?.name ?? 'Champion'
+                      )}
+                    class="t-radius-md flex w-16 shrink-0 flex-col items-center gap-1 border p-1.5 transition active:scale-95 disabled:opacity-45"
+                    style="border-color: var(--border); background: var(--bg);"
+                  >
+                    <ChampAvatar
+                      champion={findChampion(store.championMap, cid)}
+                      version={store.ddragonVersion}
+                      size="sm"
+                    />
+                    <span
+                      class="w-full truncate text-center text-[10px] font-semibold"
+                      style="color: var(--fg);"
+                    >
+                      {findChampion(store.championMap, cid)?.name ?? `#${cid}`}
+                    </span>
+                  </button>
+                {/each}
+              </div>
+            {:else}
+              <div
+                class="t-radius-sm border py-3 text-center text-[11px]"
+                style="border-color: var(--border); background: var(--bg); color: var(--fg-dim);"
+              >
+                Bench is empty — reroll to add champions
+              </div>
+            {/if}
+          </div>
+        {/if}
+
         <!-- Hero Card with live Splash Art backdrop -->
         <div
           class="t-surface t-radius-lg relative overflow-hidden p-3.5"
@@ -425,7 +599,7 @@
                 style="color: var(--success);"
               >
                 <Check class="h-3.5 w-3.5" />
-                locked_in · {formatRoleFull(cs.assignedPosition)}
+                {isAram ? 'aram_champion' : `locked_in · ${formatRoleFull(cs.assignedPosition)}`}
               </div>
               <h2 class="mt-0.5 truncate text-xl font-extrabold" style="color: var(--fg-bright);">
                 {activeChampion?.name ?? 'Champion'}
@@ -444,7 +618,7 @@
           <RuneCardsPanel
             championId={activeChampId}
             championName={activeChampion?.name ?? 'Champion'}
-            assignedPosition={cs.assignedPosition}
+            assignedPosition={isAram ? 'aram' : cs.assignedPosition}
           />
         {/if}
 
@@ -526,7 +700,7 @@
           </div>
 
           <div class="grid grid-cols-5 gap-1.5">
-            {#each (store.catalog?.spells ?? []).slice(0, 10) as sp (sp.id)}
+            {#each quickSpells as sp (sp.id)}
               <button
                 type="button"
                 onclick={() => store.pickSecondarySpell(sp.id)}
@@ -770,6 +944,7 @@
       open={spellsOpen}
       spell1Id={localSlot?.spell1Id ?? 4}
       spell2Id={localSlot?.spell2Id ?? 14}
+      {isAram}
       onclose={() => (spellsOpen = false)}
     />
   </div>

@@ -596,6 +596,33 @@ class LockInStore {
     this.sendCommand({ type: 'select_skin', skinId });
   }
 
+  rerollChampion(): void {
+    alerts.playConfirm();
+    this.sendCommand({ type: 'reroll_champion' }, true);
+  }
+
+  swapBenchChampion(championId: number, name: string): void {
+    alerts.playConfirm();
+    this.sendCommand({ type: 'swap_bench_champion', championId }, true);
+    this.showToast(`Swapped to ${name}`, 'success');
+  }
+
+  requestTrade(tradeId: number, name: string): void {
+    alerts.playTick();
+    this.sendCommand({ type: 'request_trade', tradeId });
+    this.showToast(`Requested swap for ${name}`, 'info');
+  }
+
+  acceptTrade(tradeId: number): void {
+    alerts.playConfirm();
+    this.sendCommand({ type: 'accept_trade', tradeId }, true);
+  }
+
+  declineTrade(tradeId: number): void {
+    alerts.playTick();
+    this.sendCommand({ type: 'decline_trade', tradeId });
+  }
+
   pickSecondarySpell(spellId: number): void {
     const localSlot = this.appState?.champSelect?.myTeam.find((s) => s.isLocalPlayer);
     const cur1 = localSlot?.spell1Id ?? (this.flashKey === 'D' ? FLASH_SPELL_ID : 14);

@@ -80,11 +80,19 @@
           </button>
           <button
             type="button"
+            onclick={() => store.mockAction('go_aram')}
+            class="t-radius-sm border px-2.5 py-2 active:scale-95"
+            style="border-color: color-mix(in srgb, var(--info) 45%, transparent); background: color-mix(in srgb, var(--info) 12%, transparent); color: var(--info);"
+          >
+            ARAM
+          </button>
+          <button
+            type="button"
             onclick={() => store.mockAction('receive_invite')}
-            class="t-radius-sm col-span-2 border px-2.5 py-2 active:scale-95"
+            class="t-radius-sm border px-2.5 py-2 active:scale-95"
             style="border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);"
           >
-            Simulate Invite
+            Sim Invite
           </button>
           <button
             type="button"

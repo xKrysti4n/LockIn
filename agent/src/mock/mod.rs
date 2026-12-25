@@ -4,6 +4,7 @@ use crate::state::{
     ChampSelectState, ChampSelectTimer, ChatConversation, ChatMessage, ClientCommand,
     CommandEnvelope, FriendInfo, GamePhase, GameQueueInfo, LobbyInvitation, LobbyMember,
     LobbyState, MasteryEntry, QueueState, ReadyCheckState, ReceivedInvite, SkinInfo, TeamSlot,
+    TradeOffer,
 };
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
@@ -18,6 +19,7 @@ enum MockStage {
     ChampSelectBan,
     ChampSelectPick,
     ChampSelectFinalize,
+    ChampSelectAram,
     InProgress,
 }
 
@@ -70,6 +72,12 @@ struct MockSim {
     available_skins: Vec<SkinInfo>,
     applied_rune_page_name: Option<String>,
     all_champion_ids: Vec<i64>,
+    // ARAM simulator state
+    aram_rerolls: i32,
+    aram_bench: Vec<i64>,
+    aram_ally_champs: [i64; 4],
+    aram_reroll_pool: Vec<i64>,
+    aram_pending_trade: Option<(i64, u64)>,
 }
 
 impl MockSim {
@@ -103,6 +111,11 @@ impl MockSim {
             available_skins: Vec::new(),
             applied_rune_page_name: None,
             all_champion_ids,
+            aram_rerolls: 2,
+            aram_bench: vec![103, 157, 222],
+            aram_ally_champs: [81, 64, 412, 51],
+            aram_reroll_pool: vec![238, 134, 61, 517, 145, 202, 84, 53],
+            aram_pending_trade: None,
         }
     }
 
@@ -166,6 +179,23 @@ impl MockSim {
                 if self.local_pick_locked.is_none() {
                     self.local_pick_locked = Some(103);
                 }
+            }
+            MockStage::ChampSelectAram => {
+                self.active_queue_id = 450;
+                self.local_ban_hover = 0;
+                self.local_ban_locked = None;
+                self.local_pick_hover = 99;
+                self.local_pick_locked = Some(99); // Lux
+                self.spell1_id = 4; // Flash
+                self.spell2_id = 32; // Mark (Snowball)
+                self.aram_rerolls = 2;
+                self.aram_bench = vec![103, 157, 222]; // Ahri, Yasuo, Jinx
+                self.aram_ally_champs = [81, 64, 412, 51]; // Ezreal, Lee Sin, Thresh, Caitlyn
+                self.aram_reroll_pool = vec![238, 134, 61, 517, 145, 202, 84, 53];
+                self.aram_pending_trade = None;
+                self.selected_skin_id = 0;
+                self.available_skins.clear();
+                self.applied_rune_page_name = None;
             }
             _ => {}
         }
@@ -247,7 +277,11 @@ impl MockSim {
             } => {
                 if let Some(t) = accepted_at {
                     if now.saturating_sub(t) >= 700 {
-                        self.set_stage(MockStage::ChampSelectBan);
+                        if self.active_queue_id == 450 {
+                            self.set_stage(MockStage::ChampSelectAram);
+                        } else {
+                            self.set_stage(MockStage::ChampSelectBan);
+                        }
                     }
                     return true;
                 }
@@ -282,6 +316,29 @@ impl MockSim {
             }
             MockStage::ChampSelectFinalize => {
                 if elapsed_ms >= 45_000 {
+                    self.set_stage(MockStage::InProgress);
+                    return true;
+                }
+                changed
+            }
+            MockStage::ChampSelectAram => {
+                // Mock teammate accepts your trade request after 600ms
+                if let Some((trade_id, due_ms)) = self.aram_pending_trade {
+                    if now >= due_ms {
+                        self.aram_pending_trade = None;
+                        let ally_idx = (trade_id - 1) as usize;
+                        if ally_idx < self.aram_ally_champs.len() {
+                            let my_champ = self.local_pick_locked.unwrap_or(99);
+                            let their_champ = self.aram_ally_champs[ally_idx];
+                            self.aram_ally_champs[ally_idx] = my_champ;
+                            self.local_pick_locked = Some(their_champ);
+                            self.local_pick_hover = their_champ;
+                            self.applied_rune_page_name = None;
+                            changed = true;
+                        }
+                    }
+                }
+                if elapsed_ms >= 60_000 {
                     self.set_stage(MockStage::InProgress);
                     return true;
                 }
@@ -527,6 +584,75 @@ impl MockSim {
                 self.selected_skin_id = skin_id;
                 Ok(())
             }
+            ClientCommand::RerollChampion { .. } => {
+                if self.stage != MockStage::ChampSelectAram {
+                    return Err("Reroll is only available in ARAM".into());
+                }
+                if self.aram_rerolls <= 0 {
+                    return Err("No rerolls remaining".into());
+                }
+                let next = self
+                    .aram_reroll_pool
+                    .pop()
+                    .unwrap_or(103);
+                let old = self.local_pick_locked.unwrap_or(99);
+                self.aram_rerolls -= 1;
+                if old > 0 && !self.aram_bench.contains(&old) {
+                    self.aram_bench.push(old);
+                }
+                self.local_pick_locked = Some(next);
+                self.local_pick_hover = next;
+                self.applied_rune_page_name = None;
+                self.refresh_skins(skin_cache).await;
+                Ok(())
+            }
+            ClientCommand::SwapBenchChampion { champion_id, .. } => {
+                if self.stage != MockStage::ChampSelectAram {
+                    return Err("Bench swap is only available in ARAM".into());
+                }
+                let Some(pos) = self.aram_bench.iter().position(|&id| id == champion_id) else {
+                    return Err("Champion is no longer on the bench".into());
+                };
+                let old = self.local_pick_locked.unwrap_or(99);
+                self.aram_bench.remove(pos);
+                if old > 0 && !self.aram_bench.contains(&old) {
+                    self.aram_bench.push(old);
+                }
+                self.local_pick_locked = Some(champion_id);
+                self.local_pick_hover = champion_id;
+                self.applied_rune_page_name = None;
+                self.refresh_skins(skin_cache).await;
+                Ok(())
+            }
+            ClientCommand::RequestTrade { trade_id, .. } => {
+                if self.stage != MockStage::ChampSelectAram {
+                    return Err("Trade is only available in ARAM".into());
+                }
+                let ally_idx = (trade_id - 1) as usize;
+                if ally_idx >= self.aram_ally_champs.len() {
+                    return Err("Invalid trade offer".into());
+                }
+                self.aram_pending_trade = Some((trade_id, now_epoch_ms() + 600));
+                Ok(())
+            }
+            ClientCommand::AcceptTrade { trade_id, .. } => {
+                let ally_idx = (trade_id - 1) as usize;
+                if ally_idx < self.aram_ally_champs.len() {
+                    let my_champ = self.local_pick_locked.unwrap_or(99);
+                    let their_champ = self.aram_ally_champs[ally_idx];
+                    self.aram_ally_champs[ally_idx] = my_champ;
+                    self.local_pick_locked = Some(their_champ);
+                    self.local_pick_hover = their_champ;
+                    self.applied_rune_page_name = None;
+                    self.refresh_skins(skin_cache).await;
+                }
+                self.aram_pending_trade = None;
+                Ok(())
+            }
+            ClientCommand::DeclineTrade { .. } => {
+                self.aram_pending_trade = None;
+                Ok(())
+            }
             ClientCommand::MockAction { action, .. } => {
                 match action.as_str() {
                     "start_queue" => {
@@ -551,6 +677,11 @@ impl MockSim {
                     "go_finalize" => {
                         self.lcu_connected = true;
                         self.set_stage(MockStage::ChampSelectFinalize);
+                        self.refresh_skins(skin_cache).await;
+                    }
+                    "go_aram" => {
+                        self.lcu_connected = true;
+                        self.set_stage(MockStage::ChampSelectAram);
                         self.refresh_skins(skin_cache).await;
                     }
                     "reset_lobby" => {
@@ -585,7 +716,7 @@ impl MockSim {
                             MockStage::ReadyCheck { .. } => MockStage::ChampSelectBan,
                             MockStage::ChampSelectBan => MockStage::ChampSelectPick,
                             MockStage::ChampSelectPick => MockStage::ChampSelectFinalize,
-                            MockStage::ChampSelectFinalize => MockStage::InProgress,
+                            MockStage::ChampSelectFinalize | MockStage::ChampSelectAram => MockStage::InProgress,
                             MockStage::InProgress => MockStage::Lobby,
                         };
                         self.set_stage(next);
@@ -784,6 +915,12 @@ impl MockSim {
                 None,
                 None,
                 Some(self.build_champ_select(now, elapsed_ms)),
+            ),
+            MockStage::ChampSelectAram => (
+                GamePhase::ChampSelect,
+                None,
+                None,
+                Some(self.build_aram_champ_select(now, elapsed_ms)),
             ),
             MockStage::InProgress => (
                 GamePhase::InProgress,
@@ -1053,6 +1190,98 @@ impl MockSim {
             applied_rune_page_name: self.applied_rune_page_name.clone(),
             has_simultaneous_bans: true,
             is_spectating: false,
+            bench_enabled: false,
+            rerolls_remaining: 0,
+            bench_champions: Vec::new(),
+            trades: Vec::new(),
+        }
+    }
+
+    fn build_aram_champ_select(&self, now: u64, elapsed_ms: u64) -> ChampSelectState {
+        let total = 60_000i64;
+        let left = (total - elapsed_ms as i64).max(0);
+        let local_champ = self.local_pick_locked.unwrap_or(99);
+        let ally_names = ["HowlingAbyss", "SnowballKing", "PoroSnacks", "FreljordPro"];
+        let ally_cells = [0i64, 1, 3, 4];
+
+        let mut my_team = Vec::with_capacity(5);
+        for (i, &cell) in ally_cells.iter().enumerate() {
+            if i == 2 {
+                my_team.push(TeamSlot {
+                    cell_id: 2,
+                    champion_id: local_champ,
+                    champion_pick_intent: 0,
+                    assigned_position: String::new(),
+                    spell1_id: self.spell1_id,
+                    spell2_id: self.spell2_id,
+                    selected_skin_id: self.selected_skin_id,
+                    summoner_name: "LockInPlayer#EUW".into(),
+                    is_local_player: true,
+                    is_acting_now: false,
+                    current_action_type: None,
+                    has_locked_in: true,
+                });
+            }
+            my_team.push(TeamSlot {
+                cell_id: cell,
+                champion_id: self.aram_ally_champs[i],
+                champion_pick_intent: 0,
+                assigned_position: String::new(),
+                spell1_id: 4,
+                spell2_id: 32,
+                selected_skin_id: 0,
+                summoner_name: ally_names[i].into(),
+                is_local_player: false,
+                is_acting_now: false,
+                current_action_type: None,
+                has_locked_in: true,
+            });
+        }
+
+        let trades: Vec<TradeOffer> = ally_cells
+            .iter()
+            .enumerate()
+            .map(|(i, &cell)| {
+                let id = (i + 1) as i64;
+                let state = match self.aram_pending_trade {
+                    Some((tid, _)) if tid == id => "SENT",
+                    Some(_) => "BUSY",
+                    None => "AVAILABLE",
+                };
+                TradeOffer {
+                    id,
+                    cell_id: cell,
+                    state: state.into(),
+                }
+            })
+            .collect();
+
+        ChampSelectState {
+            phase: "FINALIZATION".into(),
+            timer: ChampSelectTimer {
+                phase: "FINALIZATION".into(),
+                adjusted_time_left_in_phase: left,
+                total_time_in_phase: total,
+                is_infinite: false,
+                internal_now_in_epoch_ms: now,
+            },
+            local_player_cell_id: 2,
+            assigned_position: String::new(),
+            my_team,
+            their_team: Vec::new(),
+            my_bans: Vec::new(),
+            their_bans: Vec::new(),
+            local_action: None,
+            pickable_champion_ids: self.all_champion_ids.clone(),
+            bannable_champion_ids: Vec::new(),
+            available_skins: self.available_skins.clone(),
+            applied_rune_page_name: self.applied_rune_page_name.clone(),
+            has_simultaneous_bans: false,
+            is_spectating: false,
+            bench_enabled: true,
+            rerolls_remaining: self.aram_rerolls,
+            bench_champions: self.aram_bench.clone(),
+            trades,
         }
     }
 }
@@ -1168,8 +1397,12 @@ pub async fn run_mock_driver(
         tokio::select! {
             _ = interval.tick() => {
                 let prev_stage = sim.stage;
+                let prev_champ = sim.current_local_champion_id();
                 if sim.tick() {
-                    if prev_stage != MockStage::ChampSelectFinalize && sim.stage == MockStage::ChampSelectFinalize {
+                    if (prev_stage != MockStage::ChampSelectFinalize && sim.stage == MockStage::ChampSelectFinalize)
+                        || (prev_stage != MockStage::ChampSelectAram && sim.stage == MockStage::ChampSelectAram)
+                        || (sim.stage == MockStage::ChampSelectAram && sim.current_local_champion_id() != prev_champ)
+                    {
                         sim.refresh_skins(&skin_cache).await;
                     }
                     let _ = state_tx.send(sim.build_state());

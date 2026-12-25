@@ -268,6 +268,15 @@ pub struct SkinInfo {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct TradeOffer {
+    pub id: i64,
+    pub cell_id: i64,
+    /// "AVAILABLE" | "BUSY" | "RECEIVED" | "SENT" | "INVALID"
+    pub state: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ChampSelectState {
     pub phase: String,
     pub timer: ChampSelectTimer,
@@ -284,6 +293,10 @@ pub struct ChampSelectState {
     pub applied_rune_page_name: Option<String>,
     pub has_simultaneous_bans: bool,
     pub is_spectating: bool,
+    pub bench_enabled: bool,
+    pub rerolls_remaining: i32,
+    pub bench_champions: Vec<i64>,
+    pub trades: Vec<TradeOffer>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -601,6 +614,34 @@ pub enum ClientCommand {
         #[serde(rename = "requestId")]
         request_id: Option<String>,
     },
+    RerollChampion {
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    SwapBenchChampion {
+        #[serde(rename = "championId")]
+        champion_id: i64,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    RequestTrade {
+        #[serde(rename = "tradeId")]
+        trade_id: i64,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    AcceptTrade {
+        #[serde(rename = "tradeId")]
+        trade_id: i64,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
+    DeclineTrade {
+        #[serde(rename = "tradeId")]
+        trade_id: i64,
+        #[serde(rename = "requestId")]
+        request_id: Option<String>,
+    },
     MockAction {
         action: String,
         #[serde(rename = "requestId")]
@@ -630,6 +671,11 @@ impl ClientCommand {
             | Self::SetSpells { request_id, .. }
             | Self::ApplyRunes { request_id, .. }
             | Self::SelectSkin { request_id, .. }
+            | Self::RerollChampion { request_id }
+            | Self::SwapBenchChampion { request_id, .. }
+            | Self::RequestTrade { request_id, .. }
+            | Self::AcceptTrade { request_id, .. }
+            | Self::DeclineTrade { request_id, .. }
             | Self::MockAction { request_id, .. } => request_id.clone(),
             Self::Ping => None,
         }
