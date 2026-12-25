@@ -1,7 +1,4 @@
-﻿# LockIn — Quick Windows Installer
-# Usage: irm https://raw.githubusercontent.com/xKrysti4n/LockIn/main/install.ps1 | iex
-
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 $Repo       = 'xKrysti4n/LockIn'
 $PwaUrl     = 'https://xkrysti4n.github.io/LockIn'
@@ -17,12 +14,8 @@ Write-Host '    LockIn Installer (Windows)' -ForegroundColor Yellow
 Write-Host '  ============================================' -ForegroundColor DarkYellow
 Write-Host ''
 
-# Ensure TLS 1.2+ on Windows PowerShell 5.1
-try {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
-} catch {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-}
+# Use TLS 1.2 on Windows PowerShell 5.1 (.NET 4.8 breaks on Tls13 flag with GitHub CDN)
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 # 1. Resolve latest release download URL
 $DownloadUrl = "https://github.com/$Repo/releases/latest/download/lockin-agent.exe"
@@ -35,7 +28,7 @@ try {
         $DownloadUrl = $asset.browser_download_url
     }
 } catch {
-    Write-Host '  [i] Using direct latest release URL...' -ForegroundColor DarkGray
+    Write-Host '  [i] Checking direct latest release URL...' -ForegroundColor DarkGray
 }
 
 # 2. Stop existing instance if running
@@ -46,11 +39,21 @@ if ($running) {
     Start-Sleep -Milliseconds 500
 }
 
-# 3. Download binary
+# 3. Download binary (prefer built-in Windows curl.exe, fallback to Invoke-WebRequest)
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 $TmpPath = "$ExePath.tmp"
+if (Test-Path $TmpPath) { Remove-Item $TmpPath -Force -ErrorAction SilentlyContinue }
+
 Write-Host "  [1/4] Downloading lockin-agent.exe ($VersionTag)..." -ForegroundColor Cyan
-Invoke-WebRequest -Uri $DownloadUrl -OutFile $TmpPath -UseBasicParsing
+$curlCmd = Get-Command 'curl.exe' -ErrorAction SilentlyContinue
+if ($curlCmd) {
+    & $curlCmd.Source -fSL --retry 2 -o $TmpPath $DownloadUrl
+    if ($LASTEXITCODE -ne 0) {
+        throw "Download failed (HTTP error from $DownloadUrl). Check https://github.com/$Repo/releases"
+    }
+} else {
+    Invoke-WebRequest -Uri $DownloadUrl -OutFile $TmpPath -UseBasicParsing
+}
 Move-Item -Path $TmpPath -Destination $ExePath -Force
 
 # 4. Create `lockin` CLI wrapper (defaults to --tunnel for zero-config HTTPS PWA)
@@ -103,7 +106,7 @@ try {
     $shortcut.TargetPath       = $ExePath
     $shortcut.Arguments        = '--tunnel'
     $shortcut.WorkingDirectory = $InstallDir
-    $shortcut.Description      = 'LockIn — League of Legends Mobile Companion'
+    $shortcut.Description      = 'LockIn - League of Legends Mobile Companion'
     $shortcut.Save()
 } catch {
     Write-Host '  [!] Could not create Start Menu shortcut (CLI still works).' -ForegroundColor Yellow
