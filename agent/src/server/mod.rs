@@ -4,6 +4,8 @@ use crate::runes::RuneEngine;
 use crate::state::{
     now_epoch_ms, AgentMode, AppState, CatalogData, ClientCommand, CommandEnvelope, ServerMessage,
 };
+use crate::tray::TraySignal;
+use crate::tray_ui::{handle_tray_action, handle_tray_status, handle_tray_ui};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, Query, State};
 use axum::http::{header, HeaderMap, StatusCode, Uri};
@@ -46,6 +48,7 @@ pub struct SharedServerState {
     pub skin_cache: SkinCatalogCache,
     pub push: PushManager,
     pub urls: PairingUrls,
+    pub tray_tx: Option<std::sync::mpsc::Sender<TraySignal>>,
     pub state_rx: watch::Receiver<AppState>,
     pub cmd_tx: mpsc::Sender<CommandEnvelope>,
 }
@@ -110,6 +113,9 @@ pub fn build_router(state: SharedServerState, explicit_web_dir: Option<PathBuf>)
 
     let api_router = Router::new()
         .route("/pair", get(handle_pair_page))
+        .route("/tray-ui", get(handle_tray_ui))
+        .route("/api/tray-status", get(handle_tray_status))
+        .route("/api/tray-action", post(handle_tray_action))
         .route("/api/health", get(handle_health))
         .route("/api/catalog", get(handle_catalog))
         .route("/api/runes", get(handle_runes))

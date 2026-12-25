@@ -133,10 +133,10 @@ $ErrorActionPreference = 'Stop'
         ')',
         'if /I "%~1"=="local" (',
         '  shift',
-        "  ""$ExePath"" %2 %3 %4 %5 %6 %7 %8 %9",
-        '  exit /b %ERRORLEVEL%',
+        "  start \"\" /B \"$ExePath\" %2 %3 %4 %5 %6 %7 %8 %9",
+        '  exit /b 0',
         ')',
-        "if ""%~1""=="""" (""$ExePath"" --tunnel) else (""$ExePath"" --tunnel %*)"
+        "if \"%~1\"==\"\" (start \"\" /B \"$ExePath\" --tunnel) else (start \"\" /B \"$ExePath\" --tunnel %*)"
     )
     Set-Content -Path $CmdPath -Value ($cmdLines -join "`r`n") -Encoding ASCII
 

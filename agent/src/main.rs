@@ -1,3 +1,5 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod catalog;
 mod config;
 mod lcu;
@@ -7,10 +9,11 @@ mod runes;
 mod server;
 mod state;
 mod tray;
+mod tray_ui;
 mod tunnel;
 
 use crate::catalog::{load_catalog, SkinCatalogCache};
-use crate::config::{detect_tailscale_https_url, load_or_create_config};
+use crate::config::{data_dir, detect_tailscale_https_url, load_or_create_config};
 use crate::lcu::run_lcu_driver;
 use crate::mock::run_mock_driver;
 use crate::push::{spawn_push_watcher, PushManager};
@@ -22,9 +25,10 @@ use crate::tunnel::start_quick_tunnel;
 use clap::Parser;
 use qrcode::render::unicode;
 use qrcode::QrCode;
+use std::fs::OpenOptions;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot, watch};
 use tracing::{info, warn};
@@ -73,6 +77,10 @@ struct Cli {
     #[arg(long)]
     no_tray: bool,
 
+    /// Start minimized in the System Tray without popping open the panel
+    #[arg(long)]
+    silent: bool,
+
     /// Optional explicit path to the League of Legends lockfile
     #[arg(long)]
     lockfile: Option<PathBuf>,
@@ -80,6 +88,53 @@ struct Cli {
     /// Optional override path to a PWA directory on disk (defaults to embedded single-binary PWA)
     #[arg(long)]
     web_dir: Option<PathBuf>,
+}
+
+fn attach_parent_console_if_cli() {
+    #[cfg(windows)]
+    {
+        let wants_console = std::env::args().any(|a| {
+            matches!(
+                a.as_str(),
+                "-h" | "--help" | "-V" | "--version" | "--no-tray"
+            )
+        });
+        if wants_console {
+            unsafe {
+                let _ = windows_sys::Win32::System::Console::AttachConsole(u32::MAX);
+            }
+        }
+    }
+}
+
+fn init_logging(headless_console: bool) {
+    let filter = EnvFilter::try_from_default_env()
+        .unwrap_or_else(|_| EnvFilter::new("lockin_agent=info,tower_http=warn"));
+
+    if headless_console {
+        tracing_subscriber::fmt()
+            .with_env_filter(filter)
+            .with_target(false)
+            .init();
+        return;
+    }
+
+    let dir = data_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let log_path = dir.join("lockin.log");
+    if let Ok(file) = OpenOptions::new().create(true).write(true).truncate(true).open(&log_path) {
+        tracing_subscriber::fmt()
+            .with_env_filter(filter)
+            .with_target(false)
+            .with_ansi(false)
+            .with_writer(Mutex::new(file))
+            .init();
+    } else {
+        tracing_subscriber::fmt()
+            .with_env_filter(filter)
+            .with_target(false)
+            .init();
+    }
 }
 
 fn detect_lan_ip() -> IpAddr {
@@ -175,19 +230,31 @@ fn print_pairing_banner(urls: &PairingUrls, token: &str, mode: AgentMode, push_s
     println!();
 }
 
+async fn notify_existing_instance(port: u16) -> bool {
+    let Ok(client) = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(2))
+        .build()
+    else {
+        return false;
+    };
+    let url = format!("http://127.0.0.1:{port}/api/tray-action");
+    client
+        .post(url)
+        .json(&serde_json::json!({ "action": "show" }))
+        .send()
+        .await
+        .map(|r| r.status().is_success())
+        .unwrap_or(false)
+}
+
 #[tokio::main]
 async fn main() {
+    attach_parent_console_if_cli();
     let _ = rustls::crypto::ring::default_provider().install_default();
 
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| EnvFilter::new("lockin_agent=info,tower_http=warn")),
-        )
-        .with_target(false)
-        .init();
-
     let cli = Cli::parse();
+    init_logging(cli.no_tray || cfg!(debug_assertions));
+
     let mode = if cli.mock {
         AgentMode::Mock
     } else {
@@ -197,13 +264,20 @@ async fn main() {
     let cfg = load_or_create_config(cli.token, cli.new_token, cli.public_url, cli.pwa_url);
     let token = cfg.token;
 
-    // Bind TCP listener early so a Quick Tunnel can connect immediately
     let addr: SocketAddr = format!("{}:{}", cli.host, cli.port)
         .parse()
         .expect("Invalid host or port");
-    let listener = TcpListener::bind(addr)
-        .await
-        .unwrap_or_else(|e| panic!("Failed to bind {addr}: {e}"));
+    let listener = match TcpListener::bind(addr).await {
+        Ok(l) => l,
+        Err(err) => {
+            // If LockIn is already running on this port, pop open its tray panel and exit cleanly!
+            if notify_existing_instance(cli.port).await {
+                info!("LockIn is already running on port {}; opened existing tray panel", cli.port);
+                return;
+            }
+            panic!("Failed to bind {addr}: {err}");
+        }
+    };
 
     // Optional zero-config Cloudflare Quick Tunnel (--tunnel)
     let mut tunnel_handle = if cli.tunnel {
@@ -266,6 +340,22 @@ async fn main() {
 
     let push_subs = push.subscription_count().await;
 
+    let (tray_shutdown_tx, tray_shutdown_rx) = oneshot::channel::<()>();
+    let tray_tx = if !cli.no_tray {
+        let tray_ui_url = format!("http://127.0.0.1:{}/tray-ui", cli.port);
+        let pair_page_url = format!("http://127.0.0.1:{}/pair", cli.port);
+        Some(spawn_tray(
+            mode,
+            tray_ui_url,
+            pair_page_url,
+            urls.local_url.clone(),
+            !cli.silent,
+            tray_shutdown_tx,
+        ))
+    } else {
+        None
+    };
+
     let shared = SharedServerState {
         token: token.clone(),
         mode,
@@ -274,20 +364,17 @@ async fn main() {
         skin_cache,
         push,
         urls: urls.clone(),
+        tray_tx,
         state_rx,
         cmd_tx,
     };
 
     let router = build_router(shared, cli.web_dir);
 
-    let (tray_shutdown_tx, tray_shutdown_rx) = oneshot::channel::<()>();
-    if !cli.no_tray {
-        let pair_page_url = format!("http://127.0.0.1:{}/pair", cli.port);
-        spawn_tray(mode, pair_page_url, urls.local_url.clone(), tray_shutdown_tx);
+    if cli.no_tray || cfg!(debug_assertions) {
+        print_pairing_banner(&urls, &token, mode, push_subs);
     }
-
-    print_pairing_banner(&urls, &token, mode, push_subs);
-    info!("Listening on http://{addr}");
+    info!(url = %urls.primary_url, "LockIn listening on http://{addr}");
 
     axum::serve(
         listener,
