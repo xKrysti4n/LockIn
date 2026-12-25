@@ -1,67 +1,115 @@
+<div align="center">
+
 # LockIn
 
-Ultralekka aplikacja mobilna (**PWA na Android i iOS**) + pojedyncza natywna binarka PC w **Ruście** (z wbudowanym PWA, auto-tunelem HTTPS, ikoną w Windows System Tray i Web Push VAPID) do zdalnej obsługi lobby League of Legends.
+**Ultra-lightweight mobile companion (PWA for Android & iOS) + native Rust PC agent for League of Legends.**
 
-Zobacz [HANDOFF.md](./HANDOFF.md) po pełną specyfikację techniczną i roadmapę.
+Accept Ready Check, ban, pick, swap Summoner Spells, import 1-tap meta runes, and equip skins straight from your phone while away from your PC.
 
----
+[![Release](https://img.shields.io/github/v/release/xKrysti4n/LockIn?style=flat-square&color=c8aa6e)](https://github.com/xKrysti4n/LockIn/releases)
+[![PWA Live](https://img.shields.io/badge/PWA-GitHub%20Pages-0ac8b9?style=flat-square)](https://xkrysti4n.github.io/LockIn/)
+[![Rust](https://img.shields.io/badge/Agent-Rust-dea584?style=flat-square)](./agent)
+[![Svelte 5](https://img.shields.io/badge/Frontend-Svelte%205%20%2B%20Tailwind%20v4-ff3e00?style=flat-square)](./web)
 
-## Funkcje
-
-- **Ready Check & Kolejka** — pulsujący licznik kolejki, Wake Lock, dźwięk + wibracja, duże przyciski **ACCEPT / DECLINE** pod obsługę jedną ręką.
-- **Champ Select** — fazy, timer, rozwijany podgląd drużyn i banów, przypięte **Top Mastery**, wyszukiwarka + filtry klas, **Hover / Ban / Lock-In**, szybkie **Summoner Spells** z preferencją **Flash `D` / `F`**.
-- **Auto-Runy 1-Tap** — pobieranie meta-run pod aktualny patch, bohatera i rolę (**U.GG** + rekomendacje **Riot LCU** + fallback), 1-tap import jako `LockIn: <Bohater>` w kliencie LoL-a.
-- **Karuzela Skinów** — podgląd posiadanych skinów z LCU z HD splash artami Data Dragon i wyborem jednym kliknięciem.
-- **Zero-config HTTPS & Instalacja PWA (Android / iOS)** — wbudowany **Cloudflare Quick Tunnel (`--tunnel`)** bez konta i bez grzebania w Zaporze Windowsa + obsługa stałego hostingu na **GitHub Pages** (`--pwa-url`).
-- **Powiadomienia Push (VAPID)** — działają na **zablokowanym ekranie** Androida i iOS.
-- **Windows System Tray & Autostart** — ikona w zasobniku systemowym z podglądem kodu QR (`/pair`), przełącznikiem **Start with Windows** i czystym zamykaniem.
+</div>
 
 ---
 
-## Publikacja na GitHubie (Stałe PWA na GitHub Pages + Zero-Config `--tunnel`)
+## Quick Install (Windows)
 
-Repozytorium zawiera gotowe workflow w `.github/workflows/`:
-1. **GitHub Pages** (`.github/workflows/deploy-pages.yml`):
-   - W ustawieniach repozytorium GitHub przejdź do **Settings → Pages → Source: GitHub Actions**.
-   - Po wypchnięciu na `main` aplikacja PWA automatycznie buduje się pod stałym HTTPS: `https://xkrysti4n.github.io/LockIn/`.
-2. **Windows Release** (`.github/workflows/release.yml`):
-   - Wypchnięcie taga (np. `v0.3.0`) automatycznie buduje i publikuje pojedynczy plik `lockin-agent.exe` w **GitHub Releases**.
-3. **Jak uruchomić (zero konfiguracji HTTPS / Firewalla):**
-   ```powershell
-   .\lockin-agent.exe --tunnel --pwa-url https://xkrysti4n.github.io/LockIn
-   ```
-   *(Flaga `--pwa-url` zapisuje się w `%APPDATA%\LockIn\config.json`, więc przy kolejnych uruchomieniach wystarczy samo `.\lockin-agent.exe --tunnel`!)*
-   - Agent przy pierwszym uruchomieniu sam pobiera oficjalny `cloudflared.exe` (bez żadnego konta), otwiera bezpieczny tunel HTTPS i wyświetla kod QR otwierający stałe PWA z GitHub Pages.
-   - Gracz instaluje PWA **raz na zawsze** (Android: przycisk **Zainstaluj**, iOS: *Udostępnij → Dodaj do ekranu początkowego*).
+Open **PowerShell** and run:
 
----
-
-## Budowanie lokalne
-
-### 1. Zbuduj frontend PWA (`web/`)
 ```powershell
+irm https://raw.githubusercontent.com/xKrysti4n/LockIn/main/install.ps1 | iex
+```
+
+No admin rights, no Electron, no Overwolf, no manual HTTPS or Firewall setup required.
+
+### How to use
+
+1. Start LockIn from the **Windows Start Menu** or run `lockin` in PowerShell (or `lockin --mock` to test without opening LoL).
+2. Scan the **QR code** shown in the terminal (or click the **LockIn** icon in the Windows System Tray).
+3. Install the app on your phone **once**:
+   - **Android (Chrome / Edge):** tap the **Install / PWA** button right inside the app.
+   - **iPhone (Safari):** tap **Share → Add to Home Screen**, then open **LockIn** from your Home Screen.
+
+> LockIn uses only the official local League Client API (**LCU**). It never touches game memory and is safe with Riot Vanguard.
+
+---
+
+## Features
+
+- **Ready Check & Queue Monitor** — live elapsed queue timer, Screen Wake Lock, Web Audio chimes + vibration, and thumb-friendly **Accept / Decline** controls.
+- **One-Handed Champ Select** — phase countdown bar, expandable teams & bans overview, pinned **Top Mastery** bar, instant champion search & class filters, **Hover / Ban / Lock-In**.
+- **Summoner Spells with Flash `D` / `F` Memory** — swap spells in 1 tap while keeping Flash on your preferred key.
+- **1-Tap Meta Runes** — fetches patch-accurate builds (*Most Popular*, *Highest Winrate*, *Riot Recommended*) from U.GG + Riot LCU and imports `LockIn: <Champion>` directly into the League client.
+- **Skin Carousel** — swipeable HD splash-art carousel of your owned skins in Champ Select.
+- **Locked-Screen Push Notifications (VAPID)** — get notified on Android & iOS when Ready Check pops or it's your turn to Ban/Pick, even with your screen locked.
+- **Zero-Config HTTPS (`--tunnel`)** — built-in Cloudflare Quick Tunnel + permanent GitHub Pages PWA ([xkrysti4n.github.io/LockIn](https://xkrysti4n.github.io/LockIn/)), so it works over Wi-Fi **and** 5G/LTE without touching Windows Firewall.
+- **Native Desktop Polish** — single ~5 MB Rust binary (`rust-embed`), Windows System Tray icon with QR page, and optional **Start with Windows**.
+
+---
+
+## CLI Usage
+
+```powershell
+lockin                        # Live LoL + auto-HTTPS Quick Tunnel (default)
+lockin --mock                 # Full simulated draft (Queue -> Ready Check -> Ban -> Pick -> Finalize)
+lockin-agent --port 8742      # Local LAN-only mode (no tunnel)
+lockin --new-token            # Rotate saved pairing token
+lockin --no-tray              # Run headless without System Tray icon
+```
+
+| Flag | Description |
+| --- | --- |
+| `--tunnel` | Starts a free, zero-account Cloudflare Quick Tunnel (auto-downloads `cloudflared.exe` on first run). |
+| `--pwa-url <URL>` | Permanent hosted PWA URL (defaults to `https://xkrysti4n.github.io/LockIn` via installer, persisted in `%APPDATA%\LockIn\config.json`). |
+| `--mock` | Simulates a complete match flow so you can test the mobile UI without League running. |
+| `--port <PORT>` | HTTP/WebSocket port (default: `8742`). |
+| `--public-url <URL>` | Use your own HTTPS endpoint (e.g. Tailscale Serve — also auto-detected when `tailscale serve --bg 8742` is active). |
+| `--lockfile <PATH>` | Explicit path to League's `lockfile` if auto-detection doesn't find your install. |
+
+---
+
+## Uninstall
+
+```powershell
+irm https://raw.githubusercontent.com/xKrysti4n/LockIn/main/uninstall.ps1 | iex
+```
+
+---
+
+## Build from Source
+
+Requirements: **Rust** (MSVC toolchain on Windows) and **Bun**.
+
+```powershell
+# 1. Build the Svelte 5 PWA
 cd web
 bun install
 bun run build
 cd ..
-```
 
-### 2. Zbuduj pojedynczą binarkę produkcyjną (`agent/`)
-```powershell
+# 2. Build the single-file Rust binary (embeds web/dist automatically)
 cargo build --release --manifest-path agent/Cargo.toml
 ```
-Gotowa binarka: `agent\target\release\lockin-agent.exe` (zawiera wbudowane PWA przez `rust-embed`).
 
----
+Output binary: `agent\target\release\lockin-agent.exe`
 
-## Flagi CLI agenta
+### Architecture
 
-- `--tunnel` — automatyczny, darmowy Cloudflare Quick Tunnel HTTPS (zero konta, zero konfiguracji Firewalla)
-- `--pwa-url <HTTPS_URL>` — stały adres PWA na GitHub Pages (zapamiętywany po pierwszym podaniu)
-- `--mock` — symulator pełnego cyklu (Lobby → Queue → Ready Check → Ban → Pick → Finalize)
-- `--port 8742` — port serwera HTTP/WS (domyślnie `8742`)
-- `--public-url <HTTPS_URL>` — własny adres HTTPS (np. Tailscale Serve; Tailscale wykrywa się też automatycznie po `tailscale serve --bg 8742`)
-- `--new-token` — wygeneruj nowy zapisany token parowania
-- `--no-tray` — uruchom bez ikony w Windows System Tray
-- `--lockfile <PATH>` — ręczna ścieżka do `lockfile` LoL-a
-- `--web-dir <PATH>` — nadpisz wbudowane PWA katalogiem z dysku (dev)
+```text
+LockIn/
+├── agent/              # Native Rust PC companion (~5 MB single exe, <15 MB RAM)
+│   └── src/
+│       ├── lcu/        # Auto-discovery (lockfile + LeagueClientUx.exe), REST & WAMP WS
+│       ├── runes/      # Meta-runes engine (U.GG + Riot LCU recommended + fallback cache)
+│       ├── push/       # Pure-Rust RFC 8291 (aes128gcm) + RFC 8292 (VAPID ES256) Web Push
+│       ├── server/     # Axum HTTP/WS bridge + rust-embed PWA + localhost /pair QR page
+│       ├── tunnel.rs   # Built-in Cloudflare Quick Tunnel manager
+│       ├── tray.rs     # Windows System Tray + HKCU autostart
+│       └── mock/       # Full match flow simulator (--mock)
+├── web/                # Svelte 5 + Tailwind CSS v4 + TypeScript + custom Push SW
+├── install.ps1         # 1-line Windows PowerShell installer
+└── uninstall.ps1       # 1-line Windows PowerShell uninstaller
+```
