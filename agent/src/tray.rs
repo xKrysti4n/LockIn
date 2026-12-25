@@ -11,6 +11,7 @@ mod win_tray {
     use super::TraySignal;
     use crate::config::data_dir;
     use crate::state::AgentMode;
+    use crate::updater::UpdateManager;
     use raw_window_handle::{
         HandleError, HasWindowHandle, RawWindowHandle, Win32WindowHandle, WindowHandle,
     };
@@ -350,6 +351,8 @@ mod win_tray {
         pair_page_url: String,
         local_app_url: String,
         show_on_start: bool,
+        updater: UpdateManager,
+        rt: tokio::runtime::Handle,
         shutdown_tx: oneshot::Sender<()>,
     ) -> Sender<TraySignal> {
         let (signal_tx, signal_rx) = mpsc::channel::<TraySignal>();
@@ -362,8 +365,9 @@ mod win_tray {
                 AgentMode::Live => "Live LCU",
             };
 
-            let header = MenuItem::new("LockIn", false, None);
+            let header = MenuItem::new(format!("LockIn v{}", env!("CARGO_PKG_VERSION")), false, None);
             let show_panel = MenuItem::new("Pokaż panel i kod QR", true, None);
+            let check_update = MenuItem::new("Sprawdź aktualizacje", true, None);
             let save_logs = MenuItem::new("Zapisz / otwórz logi...", true, None);
 
             let autostart = CheckMenuItem::new(
@@ -389,6 +393,7 @@ mod win_tray {
             let _ = menu.append(&header);
             let _ = menu.append(&PredefinedMenuItem::separator());
             let _ = menu.append(&show_panel);
+            let _ = menu.append(&check_update);
             let _ = menu.append(&save_logs);
             let _ = menu.append(&advanced);
             let _ = menu.append(&PredefinedMenuItem::separator());
@@ -429,6 +434,7 @@ mod win_tray {
             }
 
             let show_panel_id = show_panel.id().clone();
+            let check_update_id = check_update.id().clone();
             let save_logs_id = save_logs.id().clone();
             let autostart_id = autostart.id().clone();
             let open_preview_id = open_preview.id().clone();
@@ -501,6 +507,16 @@ mod win_tray {
                             } else {
                                 open_in_browser(&pair_page_url);
                             }
+                        } else if ev.id == check_update_id {
+                            let upd = updater.clone();
+                            rt.spawn(async move {
+                                let _ = upd.check_now().await;
+                            });
+                            if let (Some(hwnd), true) = (popup_hwnd, has_webview) {
+                                show_popup(hwnd);
+                            } else {
+                                open_in_browser(&pair_page_url);
+                            }
                         } else if ev.id == save_logs_id {
                             open_logs();
                         } else if ev.id == autostart_id {
@@ -556,6 +572,8 @@ pub fn spawn_tray(
     _pair_page_url: String,
     _local_app_url: String,
     _show_on_start: bool,
+    _updater: crate::updater::UpdateManager,
+    _rt: tokio::runtime::Handle,
     _shutdown_tx: tokio::sync::oneshot::Sender<()>,
 ) -> std::sync::mpsc::Sender<TraySignal> {
     let (tx, _rx) = std::sync::mpsc::channel();

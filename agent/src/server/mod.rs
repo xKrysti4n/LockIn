@@ -6,6 +6,7 @@ use crate::state::{
 };
 use crate::tray::TraySignal;
 use crate::tray_ui::{handle_tray_action, handle_tray_status, handle_tray_ui};
+use crate::updater::UpdateManager;
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{ConnectInfo, Query, State};
 use axum::http::{header, HeaderMap, StatusCode, Uri};
@@ -47,6 +48,7 @@ pub struct SharedServerState {
     pub rune_engine: RuneEngine,
     pub skin_cache: SkinCatalogCache,
     pub push: PushManager,
+    pub updater: UpdateManager,
     pub urls: PairingUrls,
     pub tray_tx: Option<std::sync::mpsc::Sender<TraySignal>>,
     pub state_rx: watch::Receiver<AppState>,

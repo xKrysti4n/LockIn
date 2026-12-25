@@ -11,6 +11,7 @@ mod state;
 mod tray;
 mod tray_ui;
 mod tunnel;
+mod updater;
 
 use crate::catalog::{load_catalog, SkinCatalogCache};
 use crate::config::{data_dir, detect_tailscale_https_url, load_or_create_config};
@@ -22,6 +23,7 @@ use crate::server::{build_router, PairingUrls, SharedServerState};
 use crate::state::{AgentMode, AppState, CommandEnvelope};
 use crate::tray::spawn_tray;
 use crate::tunnel::start_quick_tunnel;
+use crate::updater::UpdateManager;
 use clap::Parser;
 use qrcode::render::unicode;
 use qrcode::QrCode;
@@ -311,6 +313,8 @@ async fn main() {
     let rune_engine = RuneEngine::new(&catalog);
     let skin_cache = SkinCatalogCache::new(&catalog);
     let push = PushManager::load_or_create();
+    let updater = UpdateManager::new();
+    updater.spawn_background_checker();
     let all_champion_ids: Vec<i64> = catalog.champions.iter().map(|c| c.id).collect();
 
     let initial_state = AppState::initial(mode, catalog.version.clone());
@@ -350,6 +354,8 @@ async fn main() {
             pair_page_url,
             urls.local_url.clone(),
             !cli.silent,
+            updater.clone(),
+            tokio::runtime::Handle::current(),
             tray_shutdown_tx,
         ))
     } else {
@@ -363,6 +369,7 @@ async fn main() {
         rune_engine,
         skin_cache,
         push,
+        updater,
         urls: urls.clone(),
         tray_tx,
         state_rx,

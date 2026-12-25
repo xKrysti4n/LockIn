@@ -27,6 +27,7 @@ pub async fn handle_tray_status(
 
     let app = state.state_rx.borrow().clone();
     let push_subs = state.push.subscription_count().await;
+    let update_info = state.updater.snapshot().await;
     let phase_label = match &app.phase {
         GamePhase::None => "IDLE",
         GamePhase::Lobby => "LOBBY",
@@ -53,6 +54,7 @@ pub async fn handle_tray_status(
         "localUrl": state.urls.local_url,
         "pushSubscriptions": push_subs,
         "autostart": is_autostart_enabled(),
+        "update": update_info,
     }))
     .into_response()
 }
@@ -96,6 +98,14 @@ pub async fn handle_tray_action(
         }
         "open_data" => {
             open_data_dir();
+        }
+        "check_update" => {
+            let info = state.updater.check_now().await;
+            return Json(json!({ "ok": true, "update": info })).into_response();
+        }
+        "install_update" => {
+            state.updater.spawn_install(state.tray_tx.clone());
+            return Json(json!({ "ok": true })).into_response();
         }
         _ => {
             return (StatusCode::BAD_REQUEST, Json(json!({ "ok": false }))).into_response();
@@ -409,6 +419,50 @@ pub async fn handle_tray_ui(
     border-radius: var(--radius);
   }}
   .link-btn:hover {{ color: var(--fg-bright); background: var(--surface-hover); }}
+  .update-banner {{
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  }}
+  .update-banner.visible {{ display: flex; }}
+  .update-text {{
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }}
+  .update-title {{
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--fg-bright);
+  }}
+  .update-sub {{
+    font-size: 10px;
+    color: var(--fg-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }}
+  .update-cta {{
+    flex-shrink: 0;
+    padding: 6px 10px;
+    border-radius: var(--radius);
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: #0a0a0a;
+    font-family: var(--font);
+    font-size: 10.5px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: opacity 120ms;
+  }}
+  .update-cta:hover {{ opacity: 0.88; }}
+  .update-cta:disabled {{ opacity: 0.55; cursor: default; }}
   .footer {{
     padding: 10px 13px 13px;
     border-top: 1px solid var(--border);
@@ -469,6 +523,14 @@ pub async fn handle_tray_ui(
     </div>
 
     <div class="content">
+      <div id="update-banner" class="update-banner">
+        <div class="update-text">
+          <div id="update-title" class="update-title">Update available</div>
+          <div id="update-sub" class="update-sub">New version ready</div>
+        </div>
+        <button id="update-cta" class="update-cta" onclick="installUpdate()">Update</button>
+      </div>
+
       <div>
         <div class="section-label">// service_status</div>
         <div class="cards">
@@ -522,6 +584,7 @@ pub async fn handle_tray_ui(
 
       <div class="meta-row">
         <span>lockin v{ver}</span>
+        <button id="update-check-btn" class="link-btn" onclick="checkUpdate()">check_update</button>
         <button id="autostart-btn" class="link-btn" onclick="toggleAutostart()">autostart: --</button>
       </div>
     </div>
@@ -590,6 +653,85 @@ pub async fn handle_tray_ui(
     }}
   }}
 
+  async function checkUpdate() {{
+    const btn = document.getElementById('update-check-btn');
+    if (btn) btn.textContent = 'checking...';
+    try {{
+      const r = await fetch('/api/tray-action', {{
+        method: 'POST',
+        headers: {{ 'Content-Type': 'application/json' }},
+        body: JSON.stringify({{ action: 'check_update' }})
+      }});
+      const d = await r.json();
+      if (d && d.update) renderUpdate(d.update);
+    }} catch {{
+      if (btn) btn.textContent = 'check_failed';
+    }}
+  }}
+
+  async function installUpdate() {{
+    const cta = document.getElementById('update-cta');
+    if (cta) {{ cta.disabled = true; cta.textContent = 'Starting...'; }}
+    try {{
+      await fetch('/api/tray-action', {{
+        method: 'POST',
+        headers: {{ 'Content-Type': 'application/json' }},
+        body: JSON.stringify({{ action: 'install_update' }})
+      }});
+    }} catch {{}}
+  }}
+
+  function renderUpdate(u) {{
+    if (!u) return;
+    const banner = document.getElementById('update-banner');
+    const title = document.getElementById('update-title');
+    const sub = document.getElementById('update-sub');
+    const cta = document.getElementById('update-cta');
+    const chk = document.getElementById('update-check-btn');
+
+    const showBanner = ['available', 'downloading', 'verifying', 'restarting'].includes(u.status);
+    banner.className = showBanner ? 'update-banner visible' : 'update-banner';
+
+    if (u.status === 'available') {{
+      title.textContent = 'Update v' + (u.latestVersion || 'new');
+      sub.textContent = u.message || 'Ready to install';
+      cta.disabled = false;
+      cta.textContent = 'Update Now';
+      chk.textContent = 'v' + (u.latestVersion || 'new') + '!';
+      chk.style.color = 'var(--accent)';
+    }} else if (u.status === 'downloading') {{
+      title.textContent = 'Updating...';
+      sub.textContent = u.message || 'Downloading release...';
+      cta.disabled = true;
+      cta.textContent = 'Downloading';
+      chk.textContent = 'updating...';
+      chk.style.color = 'var(--accent)';
+    }} else if (u.status === 'verifying') {{
+      title.textContent = 'Verifying...';
+      sub.textContent = 'Checking SHA-256 hash';
+      cta.disabled = true;
+      cta.textContent = 'Verifying';
+    }} else if (u.status === 'restarting') {{
+      title.textContent = 'Restarting LockIn';
+      sub.textContent = u.message || 'Applying update...';
+      cta.disabled = true;
+      cta.textContent = 'Restarting';
+    }} else if (u.status === 'checking') {{
+      chk.textContent = 'checking...';
+      chk.style.color = 'var(--fg-muted)';
+    }} else if (u.status === 'up_to_date') {{
+      chk.textContent = 'up_to_date';
+      chk.style.color = 'var(--ok)';
+    }} else if (u.status === 'error') {{
+      chk.textContent = 'update_err';
+      chk.title = u.message || 'Update check failed';
+      chk.style.color = 'var(--danger)';
+    }} else {{
+      chk.textContent = 'check_update';
+      chk.style.color = 'var(--fg-muted)';
+    }}
+  }}
+
   async function refreshStatus() {{
     try {{
       const res = await fetch('/api/tray-status');
@@ -642,6 +784,7 @@ pub async fn handle_tray_ui(
       }}
 
       updateAutostartLabel(s.autostart);
+      renderUpdate(s.update);
     }} catch {{}}
   }}
 
