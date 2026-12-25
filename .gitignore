@@ -1,0 +1,19 @@
+# Rust
+/agent/target/
+**/*.rs.bk
+
+# Node / Bun / Vite
+node_modules/
+/web/dist/
+.vite/
+
+# Environment & local secrets
+.env
+.env.local
+*.local
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #090b10;
+  --color-panel: #111520;
+  --color-panel-elevated: #171d2c;
+  --color-gold: #c8aa6e;
+  --color-gold-bright: #f0e6d2;
+  --color-hextech: #0ac8b9;
+  --color-crimson: #e84057;
+}
+
+@layer base {
+  html,
+  body,
+  #app {
+    height: 100%;
+    min-height: 100dvh;
+    background-color: #090b10;
+    color: #f1f5f9;
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+    font-family:
+      'Inter',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+  }
+}
+
+.safe-top {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+.safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1.14);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.14);
+    opacity: 0;
+  }
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
