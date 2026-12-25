@@ -23,12 +23,12 @@ Zobacz [HANDOFF.md](./HANDOFF.md) po pełną specyfikację techniczną i roadmap
 Repozytorium zawiera gotowe workflow w `.github/workflows/`:
 1. **GitHub Pages** (`.github/workflows/deploy-pages.yml`):
    - W ustawieniach repozytorium GitHub przejdź do **Settings → Pages → Source: GitHub Actions**.
-   - Po wypchnięciu na `main` aplikacja PWA automatycznie zbuduje się pod stałym HTTPS: `https://<TWOJ_NICK>.github.io/<NAZWA_REPO>/`.
+   - Po wypchnięciu na `main` aplikacja PWA automatycznie buduje się pod stałym HTTPS: `https://xkrysti4n.github.io/LockIn/`.
 2. **Windows Release** (`.github/workflows/release.yml`):
-   - Wypchnij tag (np. `git tag v0.3.0 && git push --tags`), a GitHub Actions automatycznie zbuduje i opublikuje pojedynczy plik `lockin-agent.exe` w **GitHub Releases**.
-3. **Jak uruchamia to użytkownik (zero konfiguracji HTTPS / Firewalla):**
+   - Wypchnięcie taga (np. `v0.3.0`) automatycznie buduje i publikuje pojedynczy plik `lockin-agent.exe` w **GitHub Releases**.
+3. **Jak uruchomić (zero konfiguracji HTTPS / Firewalla):**
    ```powershell
-   .\lockin-agent.exe --tunnel --pwa-url https://<TWOJ_NICK>.github.io/<NAZWA_REPO>
+   .\lockin-agent.exe --tunnel --pwa-url https://xkrysti4n.github.io/LockIn
    ```
    *(Flaga `--pwa-url` zapisuje się w `%APPDATA%\LockIn\config.json`, więc przy kolejnych uruchomieniach wystarczy samo `.\lockin-agent.exe --tunnel`!)*
    - Agent przy pierwszym uruchomieniu sam pobiera oficjalny `cloudflared.exe` (bez żadnego konta), otwiera bezpieczny tunel HTTPS i wyświetla kod QR otwierający stałe PWA z GitHub Pages.
