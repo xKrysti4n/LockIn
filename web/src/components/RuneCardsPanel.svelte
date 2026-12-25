@@ -9,6 +9,7 @@
   } from '../lib/ddragon';
   import { store } from '../lib/store.svelte';
   import type { RuneBuild } from '../lib/types';
+  import RoleIcon from './RoleIcon.svelte';
   import RuneIcon from './RuneIcon.svelte';
 
   interface Props {
@@ -31,9 +32,13 @@
   let builds = $state<RuneBuild[]>([]);
   let loading = $state(false);
 
+  const isAramMode = $derived(assignedPosition?.toLowerCase() === 'aram');
+
   $effect(() => {
     const pos = assignedPosition?.toLowerCase();
-    if (pos && roles.some((r) => r.key === pos)) {
+    if (pos === 'aram') {
+      selectedRole = 'aram';
+    } else if (pos && roles.some((r) => r.key === pos)) {
       selectedRole = pos;
     }
   });
@@ -73,23 +78,34 @@
       </span>
     </div>
 
-    <div
-      class="t-radius-sm flex border p-0.5"
-      style="border-color: var(--border); background: var(--bg);"
-    >
-      {#each roles as r (r.key)}
-        <button
-          type="button"
-          onclick={() => (selectedRole = r.key)}
-          class="t-radius-sm px-2 py-0.5 text-[10px] font-bold transition"
-          style={selectedRole === r.key
-            ? 'background: var(--accent); color: var(--accent-fg);'
-            : 'color: var(--fg-muted);'}
-        >
-          {r.label}
-        </button>
-      {/each}
-    </div>
+    {#if isAramMode}
+      <span
+        class="t-radius-sm font-mono-num border px-2 py-0.5 text-[10px] font-medium uppercase"
+        style="border-color: var(--border); color: var(--fg-muted);"
+      >
+        ARAM
+      </span>
+    {:else}
+      <div
+        class="t-radius-sm flex border p-0.5"
+        style="border-color: var(--border); background: var(--bg);"
+      >
+        {#each roles as r (r.key)}
+          <button
+            type="button"
+            onclick={() => (selectedRole = r.key)}
+            title={r.label}
+            aria-label={r.label}
+            class="t-radius-sm flex h-6 w-7 items-center justify-center transition"
+            style={selectedRole === r.key
+              ? 'background: var(--accent); color: var(--accent-fg);'
+              : 'color: var(--fg-muted);'}
+          >
+            <RoleIcon role={r.key} class="h-3.5 w-3.5" />
+          </button>
+        {/each}
+      </div>
+    {/if}
   </div>
 
   {#if loading}

@@ -27,6 +27,7 @@
   import InstallPwaCard from './InstallPwaCard.svelte';
   import ModePickerSheet from './ModePickerSheet.svelte';
   import PushSetupCard from './PushSetupCard.svelte';
+  import RoleIcon from './RoleIcon.svelte';
   import SpellIcon from './SpellIcon.svelte';
 
   let friendsOpen = $state(false);
@@ -243,23 +244,27 @@
                   <button
                     type="button"
                     onclick={() => (editingRoleSlot = 1)}
-                    class="t-radius-sm font-mono-num border px-2 py-0.5 text-[11px] font-medium transition"
+                    title="Primary: {formatRoleFull(localLobbyMember?.firstPosition || 'MIDDLE')}"
+                    class="t-radius-sm font-mono-num inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-medium transition"
                     style={editingRoleSlot === 1
                       ? 'background: var(--accent); color: var(--accent-fg); border-color: var(--accent);'
                       : 'border-color: var(--border); color: var(--fg-muted);'}
                   >
-                    1: {formatRole(localLobbyMember?.firstPosition || 'MIDDLE')}
+                    <span>1</span>
+                    <RoleIcon role={localLobbyMember?.firstPosition || 'MIDDLE'} class="h-3.5 w-3.5" />
                   </button>
                   {#if localLobbyMember?.firstPosition !== 'FILL'}
                     <button
                       type="button"
                       onclick={() => (editingRoleSlot = 2)}
-                      class="t-radius-sm font-mono-num border px-2 py-0.5 text-[11px] font-medium transition"
+                      title="Secondary: {formatRoleFull(localLobbyMember?.secondPosition || 'TOP')}"
+                      class="t-radius-sm font-mono-num inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] font-medium transition"
                       style={editingRoleSlot === 2
                         ? 'background: var(--accent); color: var(--accent-fg); border-color: var(--accent);'
                         : 'border-color: var(--border); color: var(--fg-muted);'}
                     >
-                      2: {formatRole(localLobbyMember?.secondPosition || 'TOP')}
+                      <span>2</span>
+                      <RoleIcon role={localLobbyMember?.secondPosition || 'TOP'} class="h-3.5 w-3.5" />
                     </button>
                   {/if}
                 </div>
@@ -270,14 +275,16 @@
                   <button
                     type="button"
                     onclick={() => pickRole(role.id)}
-                    class="t-radius-sm font-mono-num border py-2 text-[11px] font-medium transition active:scale-95"
+                    title={formatRoleFull(role.id)}
+                    aria-label={formatRoleFull(role.id)}
+                    class="t-radius-sm flex items-center justify-center border py-2.5 transition active:scale-95"
                     style={role.id === localLobbyMember?.firstPosition
                       ? 'background: var(--accent); color: var(--accent-fg); border-color: var(--accent);'
                       : role.id === localLobbyMember?.secondPosition
                         ? 'background: var(--surface-2); color: var(--fg-bright); border-color: var(--border-strong);'
                         : 'background: var(--bg); color: var(--fg-muted); border-color: var(--border);'}
                   >
-                    {role.label}
+                    <RoleIcon role={role.id} class="h-4.5 w-4.5" />
                   </button>
                 {/each}
               </div>
@@ -321,11 +328,16 @@
                 </div>
 
                 {#if lobby.hasRoleSelect && m.firstPosition !== 'UNSELECTED'}
-                  <span class="font-mono-num text-[11px]" style="color: var(--fg-muted);">
-                    {formatRole(m.firstPosition)}{m.firstPosition !== 'FILL' &&
-                    m.secondPosition !== 'UNSELECTED'
-                      ? ` / ${formatRole(m.secondPosition)}`
-                      : ''}
+                  <span
+                    class="inline-flex items-center gap-1.5"
+                    style="color: var(--fg-muted);"
+                    title="{formatRole(m.firstPosition)}{m.firstPosition !== 'FILL' && m.secondPosition !== 'UNSELECTED' ? ` / ${formatRole(m.secondPosition)}` : ''}"
+                  >
+                    <RoleIcon role={m.firstPosition} class="h-3.5 w-3.5" />
+                    {#if m.firstPosition !== 'FILL' && m.secondPosition !== 'UNSELECTED'}
+                      <span style="color: var(--fg-dim);">/</span>
+                      <RoleIcon role={m.secondPosition} class="h-3.5 w-3.5" />
+                    {/if}
                   </span>
                 {/if}
               </div>

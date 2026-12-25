@@ -21,6 +21,7 @@
   } from '../lib/ddragon';
   import { store } from '../lib/store.svelte';
   import ChampAvatar from './ChampAvatar.svelte';
+  import RoleIcon from './RoleIcon.svelte';
   import RuneCardsPanel from './RuneCardsPanel.svelte';
   import SkinCarousel from './SkinCarousel.svelte';
   import SpellIcon from './SpellIcon.svelte';
@@ -207,10 +208,11 @@
 
           {#if cs.assignedPosition}
             <span
-              class="t-radius-sm border px-2 py-0.5 text-[11px] font-bold"
+              class="t-radius-sm inline-flex items-center gap-1 border px-1.5 py-0.5 text-[11px] font-bold"
               style="border-color: var(--border-strong); background: var(--bg); color: var(--fg);"
+              title={formatRoleFull(cs.assignedPosition)}
             >
-              {formatRole(cs.assignedPosition)}
+              <RoleIcon role={cs.assignedPosition} class="h-3.5 w-3.5" />
             </span>
           {/if}
         </div>
