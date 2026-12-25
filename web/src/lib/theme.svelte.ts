@@ -1,18 +1,18 @@
-export type AppTheme = 'obsidian' | 'hextech';
+export type AppTheme = 'dark' | 'light';
 
 const STORAGE_KEY = 'lockin_theme';
 
 class ThemeManager {
-  current = $state<AppTheme>('obsidian');
+  current = $state<AppTheme>('dark');
 
   init(): void {
     if (typeof window === 'undefined') return;
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === 'obsidian' || saved === 'hextech') {
+    if (saved === 'dark' || saved === 'light') {
       this.current = saved;
     } else {
-      this.current = 'obsidian';
-      localStorage.setItem(STORAGE_KEY, 'obsidian');
+      this.current = 'dark';
+      localStorage.setItem(STORAGE_KEY, 'dark');
     }
     this.apply();
   }
@@ -26,15 +26,16 @@ class ThemeManager {
   }
 
   toggle(): void {
-    this.set(this.current === 'obsidian' ? 'hextech' : 'obsidian');
+    this.set(this.current === 'dark' ? 'light' : 'dark');
   }
 
   private apply(): void {
     if (typeof document === 'undefined') return;
     document.documentElement.setAttribute('data-theme', this.current);
+    document.documentElement.classList.toggle('dark', this.current === 'dark');
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', this.current === 'hextech' ? '#070910' : '#06070b');
+      meta.setAttribute('content', this.current === 'light' ? '#fbfbfb' : '#0c0c0c');
     }
   }
 }

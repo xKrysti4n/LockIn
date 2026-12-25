@@ -142,57 +142,53 @@ pub async fn handle_tray_ui(
 
     let html = format!(
         r##"<!doctype html>
-<html lang="en" data-theme="obsidian">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>LockIn</title>
 <style>
-  :root, [data-theme='obsidian'] {{
-    --bg: #06070b;
-    --glow1: rgba(99, 102, 241, 0.18);
-    --glow2: rgba(34, 211, 238, 0.11);
-    --bar: rgba(10, 12, 20, 0.85);
-    --surface: rgba(17, 20, 30, 0.82);
-    --surface-hover: rgba(28, 34, 50, 0.92);
-    --border: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.16);
-    --specular: rgba(255, 255, 255, 0.07);
-    --fg: #e2e8f0;
-    --fg-bright: #f8fafc;
-    --fg-muted: #94a3b8;
-    --fg-dim: #64748b;
-    --accent: #818cf8;
-    --accent-2: #38bdf8;
-    --ok: #34d399;
-    --info: #22d3ee;
-    --warn: #fbbf24;
-    --danger: #fb7185;
-    --radius: 12px;
-    --font: 'Segoe UI Variable', 'Segoe UI', Inter, system-ui, sans-serif;
+  :root, [data-theme='dark'] {{
+    --bg: #0c0c0c;
+    --bar: #0c0c0c;
+    --surface: #161616;
+    --surface-hover: #242424;
+    --border: #2e2e2e;
+    --border-strong: #4b4b4b;
+    --fg: #aeaeae;
+    --fg-bright: #fafafa;
+    --fg-muted: #8f8f8f;
+    --fg-dim: #6a6a6a;
+    --accent: #fafafa;
+    --accent-fg: #0c0c0c;
+    --ok: #54d483;
+    --info: #fafafa;
+    --warn: #f4b434;
+    --danger: #ed5a5a;
+    --radius: 4px;
+    --font: 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace;
   }}
-  [data-theme='hextech'] {{
-    --bg: #070910;
-    --glow1: rgba(200, 170, 110, 0.16);
-    --glow2: rgba(10, 200, 185, 0.10);
-    --bar: rgba(12, 15, 24, 0.88);
-    --surface: rgba(18, 23, 36, 0.84);
-    --surface-hover: rgba(28, 35, 54, 0.94);
-    --border: rgba(200, 170, 110, 0.16);
-    --border-strong: rgba(200, 170, 110, 0.30);
-    --specular: rgba(240, 230, 210, 0.08);
-    --fg: #ebe5d8;
-    --fg-bright: #faf4e6;
-    --fg-muted: #98a2b3;
-    --fg-dim: #667085;
-    --accent: #d4b475;
-    --accent-2: #b89146;
-    --ok: #34d399;
-    --info: #0ac8b9;
-    --warn: #fbbf24;
-    --danger: #f43f5e;
-    --radius: 12px;
-    --font: 'Segoe UI Variable', 'Segoe UI', Inter, system-ui, sans-serif;
+  [data-theme='light'] {{
+    --bg: #fbfbfb;
+    --bar: #fbfbfb;
+    --surface: #ffffff;
+    --surface-hover: #eeeeee;
+    --border: #e0e0e0;
+    --border-strong: #c8c8c8;
+    --fg: #5c5c5c;
+    --fg-bright: #161616;
+    --fg-muted: #6b6b6b;
+    --fg-dim: #888888;
+    --accent: #161616;
+    --accent-fg: #ffffff;
+    --ok: #239f50;
+    --info: #161616;
+    --warn: #eb980a;
+    --danger: #db2424;
+    --radius: 4px;
+    --font: 'Inter', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace;
   }}
   * {{ box-sizing: border-box; user-select: none; -webkit-user-select: none; }}
   html, body {{
@@ -210,52 +206,44 @@ pub async fn handle_tray_ui(
     display: flex;
     flex-direction: column;
     height: 100vh;
-    background-color: var(--bg);
-    background-image:
-      radial-gradient(ellipse 90% 42% at 50% -10%, var(--glow1), transparent 72%),
-      radial-gradient(ellipse 60% 35% at 95% 20%, var(--glow2), transparent 68%);
-    border: 1px solid var(--border-strong);
-    border-radius: 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
     overflow: hidden;
   }}
   .topbar {{
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 14px;
+    padding: 11px 14px;
     border-bottom: 1px solid var(--border);
     background: var(--bar);
-    backdrop-filter: blur(16px);
   }}
   .brand {{
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
   }}
   .glyph {{
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 8px;
-    background: linear-gradient(135deg, var(--accent), var(--accent-2));
-    color: #05070e;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 14px -3px color-mix(in srgb, var(--accent) 55%, transparent);
   }}
   .brand-title {{
-    font-size: 14px;
-    font-weight: 800;
-    letter-spacing: -0.02em;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     color: var(--fg-bright);
   }}
   .mode-pill {{
+    font-family: var(--mono);
     font-size: 10px;
-    font-weight: 700;
-    padding: 2px 7px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--info) 15%, transparent);
-    color: var(--info);
+    font-weight: 500;
+    padding: 1px 6px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    color: var(--fg-muted);
   }}
   .top-actions {{
     display: flex;
@@ -287,11 +275,13 @@ pub async fn handle_tray_ui(
   .content {{
     flex: 1;
     overflow-y: auto;
-    padding: 13px;
+    scrollbar-width: none;
+    padding: 12px 14px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 11px;
   }}
+  .content::-webkit-scrollbar {{ display: none; }}
   .section-label {{
     font-size: 10px;
     font-weight: 700;
@@ -527,16 +517,16 @@ pub async fn handle_tray_ui(
     <div class="topbar">
       <div class="brand">
         <span class="glyph">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
-            <path d="M12 2.5L20 7.2V16.8L12 21.5L4 16.8V7.2L12 2.5Z" stroke="#05070e" stroke-width="2.1" stroke-linejoin="round"/>
-            <path d="M8.5 12.2L11 14.7L15.8 9.6" stroke="#05070e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <svg width="14" height="17" viewBox="0 0 16 20" fill="none">
+            <rect x="1" y="1" width="14" height="18" stroke="var(--fg-bright)" stroke-width="1.6"/>
+            <rect x="4.5" y="6.5" width="7" height="7" fill="var(--fg-bright)"/>
           </svg>
         </span>
-        <span class="brand-title">LockIn</span>
+        <span class="brand-title">lockin</span>
         <span class="mode-pill">{mode_tag}</span>
       </div>
       <div class="top-actions">
-        <button id="theme-btn" class="icon-btn" title="Switch theme (Obsidian / Hextech)" onclick="toggleTheme()">OB</button>
+        <button id="theme-btn" class="icon-btn" title="Switch theme (Dark / Light)" onclick="toggleTheme()">Dark</button>
         <button class="icon-btn" title="Open logs" onclick="trayAction('open_logs')">Logs</button>
         <button class="icon-btn" title="Hide to tray" onclick="trayAction('hide')">✕</button>
       </div>
@@ -621,19 +611,19 @@ pub async fn handle_tray_ui(
   let primaryUrl = {primary_url_json};
 
   function applyTheme(t) {{
-    if (t !== 'hextech' && t !== 'obsidian') t = 'obsidian';
+    if (t !== 'light' && t !== 'dark') t = 'dark';
     document.documentElement.setAttribute('data-theme', t);
     localStorage.setItem('lockin_theme', t);
     const btn = document.getElementById('theme-btn');
-    if (btn) btn.textContent = t === 'hextech' ? 'HX' : 'OB';
+    if (btn) btn.textContent = t === 'light' ? 'Light' : 'Dark';
   }}
 
   function toggleTheme() {{
-    const cur = document.documentElement.getAttribute('data-theme') || 'obsidian';
-    applyTheme(cur === 'obsidian' ? 'hextech' : 'obsidian');
+    const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+    applyTheme(cur === 'dark' ? 'light' : 'dark');
   }}
 
-  applyTheme(localStorage.getItem('lockin_theme') || 'obsidian');
+  applyTheme(localStorage.getItem('lockin_theme') || 'dark');
 
   async function trayAction(action) {{
     try {{
