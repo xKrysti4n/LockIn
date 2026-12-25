@@ -136,52 +136,62 @@ pub async fn handle_tray_ui(
         .unwrap_or_default();
 
     let mode_tag = match state.mode {
-        AgentMode::Mock => "[mock]",
-        AgentMode::Live => "[live]",
+        AgentMode::Mock => "Mock",
+        AgentMode::Live => "Live",
     };
 
     let html = format!(
         r##"<!doctype html>
-<html lang="en" data-theme="opencode">
+<html lang="en" data-theme="obsidian">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>LockIn</title>
 <style>
-  :root, [data-theme='opencode'] {{
-    --bg: #0a0a0a;
-    --bar: #0e0e0e;
-    --surface: #141414;
-    --surface-hover: #1c1c1c;
-    --border: #262626;
-    --fg: #eeeeee;
-    --fg-bright: #fdfcfc;
-    --fg-muted: #8a8a8a;
-    --fg-dim: #5c5c5c;
-    --accent: #fab283;
-    --ok: #7fd88f;
-    --info: #56b6c2;
-    --warn: #e5c07b;
-    --danger: #e06c75;
-    --radius: 4px;
-    --font: 'JetBrains Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+  :root, [data-theme='obsidian'] {{
+    --bg: #06070b;
+    --glow1: rgba(99, 102, 241, 0.18);
+    --glow2: rgba(34, 211, 238, 0.11);
+    --bar: rgba(10, 12, 20, 0.85);
+    --surface: rgba(17, 20, 30, 0.82);
+    --surface-hover: rgba(28, 34, 50, 0.92);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.16);
+    --specular: rgba(255, 255, 255, 0.07);
+    --fg: #e2e8f0;
+    --fg-bright: #f8fafc;
+    --fg-muted: #94a3b8;
+    --fg-dim: #64748b;
+    --accent: #818cf8;
+    --accent-2: #38bdf8;
+    --ok: #34d399;
+    --info: #22d3ee;
+    --warn: #fbbf24;
+    --danger: #fb7185;
+    --radius: 12px;
+    --font: 'Segoe UI Variable', 'Segoe UI', Inter, system-ui, sans-serif;
   }}
   [data-theme='hextech'] {{
-    --bg: #090b10;
-    --bar: #0c0f17;
-    --surface: #131824;
-    --surface-hover: #1a2132;
-    --border: #232a3b;
-    --fg: #f1f5f9;
-    --fg-bright: #f0e6d2;
-    --fg-muted: #8b95a8;
-    --fg-dim: #64748b;
-    --accent: #c8aa6e;
-    --ok: #14d8a5;
+    --bg: #070910;
+    --glow1: rgba(200, 170, 110, 0.16);
+    --glow2: rgba(10, 200, 185, 0.10);
+    --bar: rgba(12, 15, 24, 0.88);
+    --surface: rgba(18, 23, 36, 0.84);
+    --surface-hover: rgba(28, 35, 54, 0.94);
+    --border: rgba(200, 170, 110, 0.16);
+    --border-strong: rgba(200, 170, 110, 0.30);
+    --specular: rgba(240, 230, 210, 0.08);
+    --fg: #ebe5d8;
+    --fg-bright: #faf4e6;
+    --fg-muted: #98a2b3;
+    --fg-dim: #667085;
+    --accent: #d4b475;
+    --accent-2: #b89146;
+    --ok: #34d399;
     --info: #0ac8b9;
-    --warn: #d4b572;
-    --danger: #e84057;
-    --radius: 8px;
+    --warn: #fbbf24;
+    --danger: #f43f5e;
+    --radius: 12px;
     --font: 'Segoe UI Variable', 'Segoe UI', Inter, system-ui, sans-serif;
   }}
   * {{ box-sizing: border-box; user-select: none; -webkit-user-select: none; }}
@@ -200,46 +210,51 @@ pub async fn handle_tray_ui(
     display: flex;
     flex-direction: column;
     height: 100vh;
-    background: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
+    background-color: var(--bg);
+    background-image:
+      radial-gradient(ellipse 90% 42% at 50% -10%, var(--glow1), transparent 72%),
+      radial-gradient(ellipse 60% 35% at 95% 20%, var(--glow2), transparent 68%);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
     overflow: hidden;
   }}
   .topbar {{
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 11px 13px;
+    padding: 12px 14px;
     border-bottom: 1px solid var(--border);
     background: var(--bar);
+    backdrop-filter: blur(16px);
   }}
   .brand {{
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 9px;
   }}
   .glyph {{
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--accent);
-    font-size: 11px;
-    font-weight: 800;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #05070e;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 14px -3px color-mix(in srgb, var(--accent) 55%, transparent);
   }}
   .brand-title {{
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 800;
-    letter-spacing: 0.08em;
+    letter-spacing: -0.02em;
     color: var(--fg-bright);
   }}
   .mode-pill {{
     font-size: 10px;
     font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--info) 15%, transparent);
     color: var(--info);
   }}
   .top-actions {{
@@ -511,13 +526,18 @@ pub async fn handle_tray_ui(
   <div class="shell">
     <div class="topbar">
       <div class="brand">
-        <span class="glyph">&gt;_</span>
-        <span class="brand-title">lockin</span>
+        <span class="glyph">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.5L20 7.2V16.8L12 21.5L4 16.8V7.2L12 2.5Z" stroke="#05070e" stroke-width="2.1" stroke-linejoin="round"/>
+            <path d="M8.5 12.2L11 14.7L15.8 9.6" stroke="#05070e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <span class="brand-title">LockIn</span>
         <span class="mode-pill">{mode_tag}</span>
       </div>
       <div class="top-actions">
-        <button id="theme-btn" class="icon-btn" title="Switch theme (OpenCode / Hextech)" onclick="toggleTheme()">OC</button>
-        <button class="icon-btn" title="Open logs" onclick="trayAction('open_logs')">LOG</button>
+        <button id="theme-btn" class="icon-btn" title="Switch theme (Obsidian / Hextech)" onclick="toggleTheme()">OB</button>
+        <button class="icon-btn" title="Open logs" onclick="trayAction('open_logs')">Logs</button>
         <button class="icon-btn" title="Hide to tray" onclick="trayAction('hide')">✕</button>
       </div>
     </div>
@@ -532,7 +552,7 @@ pub async fn handle_tray_ui(
       </div>
 
       <div>
-        <div class="section-label">// service_status</div>
+        <div class="section-label">System Status</div>
         <div class="cards">
           <div id="card-lcu" class="card warn">
             <div class="card-left">
@@ -569,12 +589,12 @@ pub async fn handle_tray_ui(
       </div>
 
       <div>
-        <div class="section-label">// phone_pairing</div>
+        <div class="section-label">Phone Pairing</div>
         <div class="qr-card">
           <div class="qr-box">{qr_svg}</div>
           <div class="qr-info">
             <div class="qr-heading">Scan QR on phone</div>
-            <div class="qr-desc">Open link on Android or iOS and tap <strong>Install PWA</strong>.</div>
+            <div class="qr-desc">Open link on Android or iOS and tap <strong>Install</strong>.</div>
             <button id="copy-btn" class="copy-btn" onclick="copyPrimaryUrl()">
               Copy Pairing URL
             </button>
@@ -583,9 +603,9 @@ pub async fn handle_tray_ui(
       </div>
 
       <div class="meta-row">
-        <span>lockin v{ver}</span>
-        <button id="update-check-btn" class="link-btn" onclick="checkUpdate()">check_update</button>
-        <button id="autostart-btn" class="link-btn" onclick="toggleAutostart()">autostart: --</button>
+        <span>LockIn v{ver}</span>
+        <button id="update-check-btn" class="link-btn" onclick="checkUpdate()">Check updates</button>
+        <button id="autostart-btn" class="link-btn" onclick="toggleAutostart()">Autostart</button>
       </div>
     </div>
 
@@ -601,18 +621,19 @@ pub async fn handle_tray_ui(
   let primaryUrl = {primary_url_json};
 
   function applyTheme(t) {{
+    if (t !== 'hextech' && t !== 'obsidian') t = 'obsidian';
     document.documentElement.setAttribute('data-theme', t);
     localStorage.setItem('lockin_theme', t);
     const btn = document.getElementById('theme-btn');
-    if (btn) btn.textContent = t === 'hextech' ? 'HX' : 'OC';
+    if (btn) btn.textContent = t === 'hextech' ? 'HX' : 'OB';
   }}
 
   function toggleTheme() {{
-    const cur = document.documentElement.getAttribute('data-theme') || 'opencode';
-    applyTheme(cur === 'opencode' ? 'hextech' : 'opencode');
+    const cur = document.documentElement.getAttribute('data-theme') || 'obsidian';
+    applyTheme(cur === 'obsidian' ? 'hextech' : 'obsidian');
   }}
 
-  applyTheme(localStorage.getItem('lockin_theme') || 'opencode');
+  applyTheme(localStorage.getItem('lockin_theme') || 'obsidian');
 
   async function trayAction(action) {{
     try {{

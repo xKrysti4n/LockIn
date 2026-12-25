@@ -20,41 +20,38 @@
 </script>
 
 <main class="flex flex-1 flex-col items-center justify-center gap-4 px-5 py-8">
-  <div class="t-surface t-radius-lg w-full max-w-sm p-6">
+  <div class="t-surface w-full max-w-sm rounded-3xl p-6">
     <div
-      class="t-radius-md mx-auto mb-4 flex h-12 w-12 items-center justify-center border"
-      style="border-color: color-mix(in srgb, var(--accent) 40%, transparent); background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent);"
+      class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl"
+      style="background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--info) 16%, transparent)); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); color: var(--accent);"
     >
-      <QrCode class="h-6 w-6" />
+      <QrCode class="h-7 w-7" />
     </div>
 
-    <h1 class="text-center text-lg font-bold" style="color: var(--fg-bright);">
+    <h1 class="text-center text-xl font-extrabold tracking-tight" style="color: var(--fg-bright);">
       Pair with LockIn PC
     </h1>
     <p class="mt-2 text-center text-xs leading-relaxed" style="color: var(--fg-muted);">
-      Scan the QR code in the LockIn System Tray panel on your PC to connect automatically.
+      Scan the QR code in the LockIn System Tray panel on your PC to connect instantly.
     </p>
 
     {#if store.connectionStatus === 'unauthorized'}
       <div
-        class="t-radius-sm mt-4 border px-3 py-2 text-center text-xs font-medium"
-        style="border-color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger);"
+        class="mt-4 rounded-xl border px-3.5 py-2.5 text-center text-xs font-semibold"
+        style="border-color: color-mix(in srgb, var(--danger) 45%, transparent); background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger);"
       >
         Session token rejected. Scan the latest QR code on your PC.
       </div>
     {/if}
 
-    <form onsubmit={submit} class="mt-5 space-y-3">
+    <form onsubmit={submit} class="mt-5 space-y-3.5">
       <label class="block">
-        <span
-          class="mb-1.5 block text-[11px] font-bold tracking-wider uppercase"
-          style="color: var(--fg-muted);"
-        >
+        <span class="mb-1.5 block text-xs font-semibold" style="color: var(--fg-muted);">
           Agent URL {isHostedStatic ? '' : '(optional)'}
         </span>
         <div class="relative">
           <Globe
-            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+            class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
             style="color: var(--fg-dim);"
           />
           <input
@@ -66,31 +63,28 @@
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            class="t-input w-full py-2.5 pr-3 pl-9 text-xs"
+            class="t-input w-full py-3 pr-3.5 pl-10 text-xs"
           />
         </div>
       </label>
 
       <label class="block">
-        <span
-          class="mb-1.5 block text-[11px] font-bold tracking-wider uppercase"
-          style="color: var(--fg-muted);"
-        >
+        <span class="mb-1.5 block text-xs font-semibold" style="color: var(--fg-muted);">
           Session Token
         </span>
         <div class="relative">
           <KeyRound
-            class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+            class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2"
             style="color: var(--fg-dim);"
           />
           <input
             type="text"
             bind:value={tokenInput}
-            placeholder="Paste 32-char token"
+            placeholder="Paste 32-character token"
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
-            class="t-input w-full py-2.5 pr-3 pl-9 text-xs"
+            class="t-input font-mono-num w-full py-3 pr-3.5 pl-10 text-xs"
           />
         </div>
       </label>
@@ -98,9 +92,9 @@
       <button
         type="submit"
         disabled={!tokenInput.trim() || (isHostedStatic && !agentUrlInput.trim())}
-        class="t-radius-md t-btn-accent w-full py-3 text-xs font-extrabold tracking-widest uppercase transition active:scale-[0.98] disabled:opacity-40"
+        class="t-btn-accent mt-1 w-full rounded-2xl py-3.5 text-sm font-extrabold transition active:scale-[0.98] disabled:opacity-40"
       >
-        Connect to Agent
+        Connect to PC
       </button>
     </form>
   </div>

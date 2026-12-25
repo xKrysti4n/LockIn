@@ -64,13 +64,13 @@
     ></button>
 
     <div
-      class="safe-bottom t-radius-lg border-t px-4 pt-4 shadow-2xl"
-      style="border-color: var(--border-strong); background: var(--surface);"
+      class="t-sheet animate-sheet-up safe-bottom rounded-t-3xl px-4 pt-2.5"
     >
+      <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20"></div>
       <div class="mb-3.5 flex items-center justify-between">
         <div>
-          <h2 class="text-sm font-bold uppercase tracking-wider" style="color: var(--fg-bright);">
-            summoner_spells
+          <h2 class="text-base font-extrabold tracking-tight" style="color: var(--fg-bright);">
+            Summoner Spells
           </h2>
           <p class="text-[11px]" style="color: var(--fg-muted);">Tap a slot or pick a spell</p>
         </div>

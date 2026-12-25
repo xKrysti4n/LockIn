@@ -69,7 +69,7 @@
         class="text-[11px] font-bold tracking-wider uppercase"
         style="color: var(--fg-bright);"
       >
-        meta_runes
+        Meta Runes
       </span>
     </div>
 

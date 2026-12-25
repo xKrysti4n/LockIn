@@ -14,11 +14,11 @@
       >
         <div class="mb-2 flex items-center justify-between">
           <span
-            class="flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase"
+            class="flex items-center gap-1.5 text-xs font-bold"
             style="color: var(--info);"
           >
             <FlaskConical class="h-3.5 w-3.5" />
-            mock_sim
+            Mock Simulator
           </span>
           <button
             type="button"

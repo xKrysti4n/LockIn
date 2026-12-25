@@ -98,9 +98,9 @@
     ></button>
 
     <div
-      class="safe-bottom t-radius-lg flex h-[88dvh] flex-col border-t shadow-2xl"
-      style="border-color: var(--border-strong); background: var(--surface);"
+      class="t-sheet animate-sheet-up safe-bottom flex h-[88dvh] flex-col rounded-t-3xl"
     >
+      <div class="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-white/20"></div>
       <!-- Header -->
       <div
         class="flex items-center justify-between gap-2 border-b px-4 py-3"
@@ -133,11 +133,11 @@
             </div>
           {:else}
             <div>
-              <h2 class="text-sm font-bold tracking-wider uppercase" style="color: var(--fg-bright);">
-                chat
+              <h2 class="text-base font-extrabold tracking-tight" style="color: var(--fg-bright);">
+                Friend Chat
               </h2>
               <p class="text-[11px]" style="color: var(--fg-muted);">
-                {store.totalUnread > 0 ? `${store.totalUnread} unread` : 'League friends'}
+                {store.totalUnread > 0 ? `${store.totalUnread} unread` : 'Direct messages'}
               </p>
             </div>
           {/if}
@@ -275,10 +275,10 @@
 
           {#if startable.length > 0}
             <div
-              class="pt-3 pb-1 text-[10px] font-bold tracking-wider uppercase"
+              class="pt-3 pb-1 text-[11px] font-bold"
               style="color: var(--fg-dim);"
             >
-              start_conversation
+              Start a Conversation
             </div>
             {#each startable as f (f.summonerId)}
               <button

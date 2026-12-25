@@ -317,7 +317,7 @@
                 class="text-[10px] font-bold tracking-wider uppercase"
                 style="color: var(--info);"
               >
-                ally_team
+                Ally Team
               </div>
               {#each cs.myTeam as slot (slot.cellId)}
                 <div
@@ -388,7 +388,7 @@
                   class="text-right text-[10px] font-bold tracking-wider uppercase"
                   style="color: var(--danger);"
                 >
-                  enemy_team
+                  Enemy Team
                 </div>
                 {#each cs.theirTeam as slot (slot.cellId)}
                   <div class="flex flex-row-reverse items-center gap-2 px-1.5 py-1">
@@ -470,7 +470,7 @@
                   class="text-[10px] font-bold tracking-wider uppercase"
                   style="color: var(--accent);"
                 >
-                  swap_request
+                  Swap Request
                 </div>
                 <div class="truncate text-xs font-semibold" style="color: var(--fg-bright);">
                   {incomingTradeSlot?.summonerName ?? 'Ally'} · {findChampion(
@@ -513,7 +513,7 @@
                   class="text-[11px] font-bold tracking-wider uppercase"
                   style="color: var(--info);"
                 >
-                  aram_bench
+                  ARAM Bench
                 </div>
                 <div class="text-[10px]" style="color: var(--fg-muted);">
                   Tap a champion to swap · or reroll
@@ -599,7 +599,7 @@
                 style="color: var(--success);"
               >
                 <Check class="h-3.5 w-3.5" />
-                {isAram ? 'aram_champion' : `locked_in · ${formatRoleFull(cs.assignedPosition)}`}
+                {isAram ? 'ARAM Champion' : `Locked In · ${formatRoleFull(cs.assignedPosition)}`}
               </div>
               <h2 class="mt-0.5 truncate text-xl font-extrabold" style="color: var(--fg-bright);">
                 {activeChampion?.name ?? 'Champion'}
@@ -634,7 +634,7 @@
               class="text-[11px] font-bold tracking-wider uppercase"
               style="color: var(--fg-bright);"
             >
-              summoner_spells
+              Summoner Spells
             </span>
             <div
               class="t-radius-sm flex border p-0.5"
@@ -738,7 +738,7 @@
                 style="color: var(--accent);"
               >
                 <Sparkles class="h-3 w-3" />
-                top_mastery
+                Top Mastery
               </span>
               <span class="text-[10px]" style="color: var(--fg-dim);">1-tap hover</span>
             </div>

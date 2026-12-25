@@ -1,15 +1,18 @@
-export type AppTheme = 'opencode' | 'hextech';
+export type AppTheme = 'obsidian' | 'hextech';
 
 const STORAGE_KEY = 'lockin_theme';
 
 class ThemeManager {
-  current = $state<AppTheme>('opencode');
+  current = $state<AppTheme>('obsidian');
 
   init(): void {
     if (typeof window === 'undefined') return;
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === 'opencode' || saved === 'hextech') {
+    if (saved === 'obsidian' || saved === 'hextech') {
       this.current = saved;
+    } else {
+      this.current = 'obsidian';
+      localStorage.setItem(STORAGE_KEY, 'obsidian');
     }
     this.apply();
   }
@@ -23,7 +26,7 @@ class ThemeManager {
   }
 
   toggle(): void {
-    this.set(this.current === 'opencode' ? 'hextech' : 'opencode');
+    this.set(this.current === 'obsidian' ? 'hextech' : 'obsidian');
   }
 
   private apply(): void {
@@ -31,7 +34,7 @@ class ThemeManager {
     document.documentElement.setAttribute('data-theme', this.current);
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', this.current === 'hextech' ? '#090b10' : '#0a0a0a');
+      meta.setAttribute('content', this.current === 'hextech' ? '#070910' : '#06070b');
     }
   }
 }
