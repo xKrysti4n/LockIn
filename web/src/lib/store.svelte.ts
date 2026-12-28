@@ -281,7 +281,7 @@ class LockInStore {
       const url = this.apiUrl(
         `/api/runes?championId=${championId}&role=${encodeURIComponent(normRole)}&token=${encodeURIComponent(this.token)}`
       );
-      const res = await fetch(url);
+      const res = await fetch(url, { headers: { 'X-Pinggy-No-Screen': 'true' } });
       if (!res.ok) return [];
       const data = (await res.json()) as RunesResponse;
       this.runesCache.set(key, data.builds);
@@ -293,7 +293,9 @@ class LockInStore {
 
   private async loadCatalog(): Promise<void> {
     try {
-      const res = await fetch(this.apiUrl(`/api/catalog?token=${encodeURIComponent(this.token)}`));
+      const res = await fetch(this.apiUrl(`/api/catalog?token=${encodeURIComponent(this.token)}`), {
+        headers: { 'X-Pinggy-No-Screen': 'true' },
+      });
       if (res.status === 401) {
         this.connectionStatus = 'unauthorized';
         this.showToast('Invalid pairing token. Rescan the QR code.', 'error');

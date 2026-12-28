@@ -26,7 +26,117 @@ impl Drop for TunnelHandle {
     }
 }
 
+/// Start a zero-config public HTTPS + WebSocket (`wss://`) tunnel.
+///
+/// Strategy:
+/// 1. `pinggy.io` via built-in `ssh.exe` on port 443 (fast ~2s, zero extra binary,
+///    works through NAT/IPv6/WARP, and verified full `wss://` frame delivery).
+/// 2. Fallback to `cloudflared` Quick Tunnel (`--edge-ip-version 4`).
 pub async fn start_quick_tunnel(local_port: u16) -> Result<TunnelHandle, String> {
+    match start_pinggy_tunnel(local_port).await {
+        Ok(handle) => return Ok(handle),
+        Err(err) => {
+            warn!("pinggy.io tunnel unavailable ({err}); trying Cloudflare Quick Tunnel fallback...");
+        }
+    }
+
+    start_cloudflare_tunnel(local_port).await
+}
+
+async fn start_pinggy_tunnel(local_port: u16) -> Result<TunnelHandle, String> {
+    info!(
+        port = local_port,
+        "Starting pinggy.io HTTPS/WSS tunnel (via ssh:443)..."
+    );
+
+    let mut cmd = Command::new("ssh");
+    cmd.args([
+        "-p",
+        "443",
+        "-T",
+        "-o",
+        "StrictHostKeyChecking=no",
+        "-o",
+        if cfg!(windows) {
+            "UserKnownHostsFile=NUL"
+        } else {
+            "UserKnownHostsFile=/dev/null"
+        },
+        "-o",
+        "ServerAliveInterval=30",
+        "-o",
+        "ServerAliveCountMax=3",
+        "-o",
+        "ExitOnForwardFailure=yes",
+        &format!("-R0:127.0.0.1:{local_port}"),
+        "free.pinggy.io",
+    ])
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped())
+    .kill_on_drop(true);
+
+    #[cfg(windows)]
+    {
+        cmd.creation_flags(0x0800_0000);
+    }
+
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("Failed to launch ssh: {e}"))?;
+
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| "Could not capture ssh stdout".to_string())?;
+    let stderr = child.stderr.take();
+
+    if let Some(err_stream) = stderr {
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(err_stream).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                debug!(pinggy_stderr = %line);
+            }
+        });
+    }
+
+    let mut lines = BufReader::new(stdout).lines();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(18);
+    let mut found_url: Option<String> = None;
+
+    while tokio::time::Instant::now() < deadline {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        match tokio::time::timeout(remaining, lines.next_line()).await {
+            Ok(Ok(Some(line))) => {
+                debug!(pinggy = %line);
+                if let Some(url) = extract_pinggy_url(&line) {
+                    found_url = Some(url);
+                    break;
+                }
+            }
+            Ok(Ok(None)) => break,
+            Ok(Err(err)) => {
+                warn!("Error reading pinggy.io output: {err}");
+                break;
+            }
+            Err(_) => break,
+        }
+    }
+
+    let Some(public_url) = found_url else {
+        let _ = child.kill().await;
+        return Err("Timed out waiting for pinggy.io tunnel URL".into());
+    };
+
+    // Keep draining stdout so ssh never blocks on a full pipe
+    tokio::spawn(async move {
+        while let Ok(Some(_)) = lines.next_line().await {}
+    });
+
+    info!(url = %public_url, "pinggy.io HTTPS/WSS tunnel active");
+    Ok(TunnelHandle { public_url, child })
+}
+
+async fn start_cloudflare_tunnel(local_port: u16) -> Result<TunnelHandle, String> {
     let bin = ensure_cloudflared_binary().await?;
     info!(
         bin = %bin.display(),
@@ -49,7 +159,6 @@ pub async fn start_quick_tunnel(local_port: u16) -> Result<TunnelHandle, String>
 
     #[cfg(windows)]
     {
-        // CREATE_NO_WINDOW (0x08000000) so no stray console pops up
         cmd.creation_flags(0x0800_0000);
     }
 
@@ -99,11 +208,6 @@ pub async fn start_quick_tunnel(local_port: u16) -> Result<TunnelHandle, String>
         );
     };
 
-    if !registered {
-        warn!(url = %public_url, "Proceeding with tunnel URL before registration confirmation");
-    }
-
-    // Keep draining stderr in the background so cloudflared never blocks on a full pipe
     tokio::spawn(async move {
         while let Ok(Some(line)) = lines.next_line().await {
             if line.contains("ERR ") {
@@ -117,7 +221,6 @@ pub async fn start_quick_tunnel(local_port: u16) -> Result<TunnelHandle, String>
 }
 
 async fn ensure_cloudflared_binary() -> Result<PathBuf, String> {
-    // 1. Check if `cloudflared` is already installed on PATH
     if let Ok(status) = Command::new("cloudflared")
         .arg("--version")
         .stdout(Stdio::null())
@@ -130,7 +233,6 @@ async fn ensure_cloudflared_binary() -> Result<PathBuf, String> {
         }
     }
 
-    // 2. Check cached binary under %APPDATA%\LockIn\bin\
     let bin_name = if cfg!(windows) {
         "cloudflared.exe"
     } else {
@@ -141,7 +243,6 @@ async fn ensure_cloudflared_binary() -> Result<PathBuf, String> {
         return Ok(cached);
     }
 
-    // 3. Auto-download official cloudflared binary on Windows
     #[cfg(windows)]
     {
         info!("Downloading official cloudflared binary (one-time setup)...");
@@ -176,18 +277,46 @@ async fn ensure_cloudflared_binary() -> Result<PathBuf, String> {
 
     #[cfg(not(windows))]
     {
-        Err("cloudflared not found on PATH; install cloudflared to use --tunnel".into())
+        Err("Please install `cloudflared` and ensure it is on your PATH".into())
+    }
+}
+
+pub fn extract_pinggy_url(line: &str) -> Option<String> {
+    let idx = line.find("https://")?;
+    let rest = &line[idx..];
+    let end = rest
+        .find(|c: char| {
+            c.is_whitespace()
+                || c == '|'
+                || c == '"'
+                || c == '\''
+                || c == ','
+                || c == '\\'
+                || c == '}'
+                || c == ']'
+        })
+        .unwrap_or(rest.len());
+    let candidate = rest[..end].trim_end_matches('/');
+    if (candidate.contains(".pinggy-free.link")
+        || candidate.contains(".free.pinggy.link")
+        || candidate.contains(".free.pinggy.net")
+        || candidate.contains(".pinggy.link"))
+        && !candidate.contains("dashboard.pinggy")
+    {
+        Some(candidate.to_string())
+    } else {
+        None
     }
 }
 
 pub fn extract_trycloudflare_url(line: &str) -> Option<String> {
-    let start = line.find("https://")?;
-    let rest = &line[start..];
+    let idx = line.find("https://")?;
+    let rest = &line[idx..];
     let end = rest
-        .find(|c: char| c.is_whitespace() || c == '|' || c == '"' || c == '\'' || c == ')')
+        .find(|c: char| c.is_whitespace() || c == '|' || c == '"' || c == '\'')
         .unwrap_or(rest.len());
     let candidate = rest[..end].trim_end_matches('/');
-    if candidate.contains(".trycloudflare.com") {
+    if candidate.contains(".trycloudflare.com") && !candidate.contains("api.trycloudflare.com") {
         Some(candidate.to_string())
     } else {
         None
@@ -200,11 +329,30 @@ mod tests {
 
     #[test]
     fn extracts_quick_tunnel_url_from_stderr_box() {
-        let line = "2026-12-25T18:00:00Z INF |  https://hextech-rift-queue.trycloudflare.com  |";
+        let line = "2026-12-25T18:00:00Z INF |  https://rift-mobile-test.trycloudflare.com   |";
         assert_eq!(
             extract_trycloudflare_url(line).as_deref(),
-            Some("https://hextech-rift-queue.trycloudflare.com")
+            Some("https://rift-mobile-test.trycloudflare.com")
         );
-        assert_eq!(extract_trycloudflare_url("https://example.com"), None);
+        assert_eq!(
+            extract_trycloudflare_url("Requesting https://api.trycloudflare.com"),
+            None
+        );
+    }
+
+    #[test]
+    fn extracts_pinggy_tunnel_url_and_skips_dashboard() {
+        assert_eq!(
+            extract_pinggy_url("Upgrade to Pinggy Pro: https://dashboard.pinggy.io"),
+            None
+        );
+        assert_eq!(
+            extract_pinggy_url("https://tefwh-2a09-bac5-506c-2969--420-29.run.pinggy-free.link"),
+            Some("https://tefwh-2a09-bac5-506c-2969--420-29.run.pinggy-free.link".to_string())
+        );
+        assert_eq!(
+            extract_pinggy_url("https://endnv-2a09-bac5.free.pinggy.net"),
+            Some("https://endnv-2a09-bac5.free.pinggy.net".to_string())
+        );
     }
 }
