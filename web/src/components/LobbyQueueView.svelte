@@ -83,7 +83,40 @@
 </script>
 
 <main class="flex flex-1 flex-col justify-between gap-4 px-4 pt-4 pb-24">
-  {#if !app || !app.lcuConnected}
+  {#if store.connectionStatus !== 'connected'}
+    <!-- Not connected to PC agent -->
+    <section class="t-surface t-radius-md my-auto p-6">
+      <div
+        class="t-surface-2 t-radius-sm mb-4 flex h-10 w-10 items-center justify-center"
+        style="color: var(--danger);"
+      >
+        <Monitor class="h-5 w-5" />
+      </div>
+
+      <h1 class="text-xl font-medium tracking-tight" style="color: var(--fg-bright);">
+        {store.connectionStatus === 'connecting' ? 'Connecting to PC...' : 'Disconnected from PC'}
+      </h1>
+      <p class="mt-2 text-xs leading-relaxed" style="color: var(--fg-muted);">
+        {#if store.connectionStatus === 'connecting'}
+          Opening live bridge to LockIn on Windows...
+        {:else}
+          Could not reach your PC agent. If LockIn restarted, scan the latest QR code in the
+          Windows System Tray panel.
+        {/if}
+      </p>
+
+      <div
+        class="font-mono-num mt-5 inline-flex items-center gap-2 border px-2.5 py-1 text-[11px]"
+        style="border-color: var(--border); color: var(--fg-muted);"
+      >
+        <span
+          class="h-1.5 w-1.5 animate-pulse rounded-full"
+          style="background: {store.connectionStatus === 'connecting' ? 'var(--warning)' : 'var(--danger)'};"
+        ></span>
+        {store.connectionStatus === 'connecting' ? 'reconnecting...' : 'retrying websocket...'}
+      </div>
+    </section>
+  {:else if !app || !app.lcuConnected}
     <!-- Waiting for LoL client -->
     <section class="t-surface t-radius-md my-auto p-6">
       <div

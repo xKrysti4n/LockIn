@@ -38,6 +38,8 @@ pub async fn start_quick_tunnel(local_port: u16) -> Result<TunnelHandle, String>
     cmd.args([
         "tunnel",
         "--no-autoupdate",
+        "--edge-ip-version",
+        "4",
         "--url",
         &format!("http://127.0.0.1:{local_port}"),
     ])
@@ -63,14 +65,21 @@ pub async fn start_quick_tunnel(local_port: u16) -> Result<TunnelHandle, String>
     let mut lines = BufReader::new(stderr).lines();
     let deadline = tokio::time::Instant::now() + Duration::from_secs(25);
     let mut found_url: Option<String> = None;
+    let mut registered = false;
 
     while tokio::time::Instant::now() < deadline {
         let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
         match tokio::time::timeout(remaining, lines.next_line()).await {
             Ok(Ok(Some(line))) => {
                 debug!(cloudflared = %line);
-                if let Some(url) = extract_trycloudflare_url(&line) {
-                    found_url = Some(url);
+                if found_url.is_none() {
+                    if let Some(url) = extract_trycloudflare_url(&line) {
+                        info!(url = %url, "Cloudflare Quick Tunnel URL assigned; waiting for edge registration...");
+                        found_url = Some(url);
+                    }
+                }
+                if line.contains("Registered tunnel connection") {
+                    registered = true;
                     break;
                 }
             }
@@ -90,12 +99,20 @@ pub async fn start_quick_tunnel(local_port: u16) -> Result<TunnelHandle, String>
         );
     };
 
+    if !registered {
+        warn!(url = %public_url, "Proceeding with tunnel URL before registration confirmation");
+    }
+
     // Keep draining stderr in the background so cloudflared never blocks on a full pipe
     tokio::spawn(async move {
-        while let Ok(Some(_)) = lines.next_line().await {}
+        while let Ok(Some(line)) = lines.next_line().await {
+            if line.contains("ERR ") {
+                debug!(cloudflared = %line);
+            }
+        }
     });
 
-    info!(url = %public_url, "Cloudflare Quick Tunnel active");
+    info!(url = %public_url, registered, "Cloudflare Quick Tunnel active");
     Ok(TunnelHandle { public_url, child })
 }
 
