@@ -142,11 +142,13 @@ $ErrorActionPreference = 'Stop'
 
     # Pre-configure permanent GitHub Pages PWA URL while keeping any existing pairing token
     New-Item -ItemType Directory -Force -Path $ConfigDir | Out-Null
+    $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
     if (Test-Path $ConfigPath) {
         try {
-            $cfg = Get-Content $ConfigPath -Raw | ConvertFrom-Json
+            $rawCfg = [System.IO.File]::ReadAllText($ConfigPath).TrimStart([char]0xFEFF)
+            $cfg = $rawCfg | ConvertFrom-Json
             $cfg | Add-Member -NotePropertyName 'pwaUrl' -NotePropertyValue $PwaUrl -Force
-            $cfg | ConvertTo-Json | Set-Content -Path $ConfigPath -Encoding UTF8
+            [System.IO.File]::WriteAllText($ConfigPath, ($cfg | ConvertTo-Json), $Utf8NoBom)
         } catch {}
     } else {
         $bytes = New-Object byte[] 16
@@ -157,7 +159,7 @@ $ErrorActionPreference = 'Stop'
             publicUrl = $null
             pwaUrl    = $PwaUrl
         }
-        $cfg | ConvertTo-Json | Set-Content -Path $ConfigPath -Encoding UTF8
+        [System.IO.File]::WriteAllText($ConfigPath, ($cfg | ConvertTo-Json), $Utf8NoBom)
     }
 
     # 5. Update User PATH

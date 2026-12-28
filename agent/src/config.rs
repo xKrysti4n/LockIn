@@ -46,7 +46,7 @@ pub fn load_or_create_config(
 
     let mut cfg = fs::read_to_string(&path)
         .ok()
-        .and_then(|s| serde_json::from_str::<PersistentConfig>(&s).ok())
+        .and_then(|s| serde_json::from_str::<PersistentConfig>(s.trim_start_matches('\u{feff}')).ok())
         .unwrap_or_else(|| PersistentConfig {
             token: generate_token(),
             public_url: None,
@@ -132,4 +132,21 @@ pub fn detect_tailscale_https_url(local_port: u16) -> Option<String> {
     }
 
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_config_with_utf8_bom() {
+        let raw = "\u{feff}{\"token\":\"0853c1ff716190a476982c47dc3b150c\",\"publicUrl\":null,\"pwaUrl\":\"https://xkrysti4n.github.io/LockIn\"}";
+        let cfg: PersistentConfig =
+            serde_json::from_str(raw.trim_start_matches('\u{feff}')).expect("BOM-stripped JSON");
+        assert_eq!(cfg.token, "0853c1ff716190a476982c47dc3b150c");
+        assert_eq!(
+            cfg.pwa_url.as_deref(),
+            Some("https://xkrysti4n.github.io/LockIn")
+        );
+    }
 }
